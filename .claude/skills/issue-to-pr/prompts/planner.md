@@ -17,7 +17,7 @@ Do not add requirements the issue does not ask for.
 
 For each requirement:
 
-1. Find the existing code it touches. Start from the "Where code belongs" table in `rules/architecture.md`.
+1. Find the existing code it touches. Start from the "Where code belongs" table in `SOUL.md` (section 3).
 2. Read the relevant files completely, not only the matching lines.
 3. Find an existing example of the same pattern and reference it, for example an existing endpoint, DTO, repository method or test.
 4. Decide which layers change: DTO, Data, API, tests, documentation.
@@ -27,14 +27,14 @@ Check these cross-cutting rules explicitly:
 | Check | Rule |
 |---|---|
 | Does `ITodoRepository` change? | Both `InMemoryTodoRepository` and `JsonFileTodoRepository` must change, with tests for both. |
-| Does an operation update an existing todo? | It must use `UpdateAsync` and needs a 409 test. Check the version table in `rules/domain.md`. |
-| Does a public contract change (endpoint, DTO, MCP tool, configuration)? | List the documentation to update, from `rules/domain.md`. |
+| Does an operation update an existing todo? | It must use `UpdateAsync` and needs a 409 test. Check the version table in `SOUL.md` (section 4). |
+| Does a public contract change (endpoint, DTO, MCP tool, configuration)? | List the documentation to update, from the "Public contract changes" table in `SOUL.md` (section 4). |
 | Does `README.md` change? | `README.cs.md` must change too. |
 | Is a new NuGet package needed? | Avoid it. If unavoidable, record it as a risk. |
 
 ## 3. Design the tests
 
-For every acceptance criterion that concerns code behavior, plan at least one test. For every new behavior, plan at least one success test and one failure test. Name tests `Method_Scenario_ExpectedResult` and place them according to the test table in `rules/code-style.md`.
+For every acceptance criterion that concerns code behavior, plan at least one test. For every new behavior, plan at least one success test and one failure test. Name tests `Method_Scenario_ExpectedResult` and place them according to the test table in `SOUL.md` (section 6).
 
 An acceptance criterion that concerns only documentation, for example that a file in `docs/` or `README.md` describes something, does not need an xUnit test. Verify it with an explicit manual check that names the file and what to confirm, for example `Manual check: docs/MCP.md contains the section "Limitations" describing the missing authentication`. Never invent code changes or tests only to cover such a criterion.
 

@@ -18,7 +18,7 @@ Run from the repository root, with a clean working tree and an authenticated Git
 /issue-to-pr https://github.com/UAI-VUT-Brno/0VP-26-27Z-StudentsGroup-Team-3/issues/42
 ```
 
-Add `--dry-run` to validate the input, fetch the issue, check the rule files and show the derived branch name and planned stages without changing anything:
+Add `--dry-run` to validate the input, fetch the issue, check that `SOUL.md` exists and show the derived branch name and planned stages without changing anything:
 
 ```text
 /issue-to-pr #42 --dry-run
@@ -48,8 +48,8 @@ flowchart LR
 
 | Component | Location | Responsibility |
 |---|---|---|
-| Orchestrator | `SKILL.md` | Input validation, issue ingestion, loading rules, stage order, stop conditions, final report |
-| Rules | `rules/` | Architecture, domain, code style and git conventions; read by the orchestrator and passed to every subagent |
+| Orchestrator | `SKILL.md` | Input validation, issue ingestion, loading `SOUL.md`, stage order, stop conditions, final report |
+| Rules | `SOUL.md` (repository root) | Identity, architecture, domain, coding, test and git rules and agent boundaries; read by the orchestrator and every subagent |
 | Prompts | `prompts/` | Stage-specific instructions for planning, implementation, repair and PR text |
 | Agent roles | `agents/`, `.claude/agents/` | Role descriptions and tool permissions of the subagents |
 
@@ -88,7 +88,7 @@ The workflow never merges the pull request.
 | Part | Issue |
 |---|---|
 | Orchestrator and pack structure | OVP-T3-17 |
-| Rules | OVP-T3-18 |
+| Rules | OVP-T3-18, moved to `SOUL.md` in OVP-T3-24 |
 | Planner and C# Implementation agents | OVP-T3-19 |
 | QA agent with self-healing loop | OVP-T3-20 |
 | Release & PR agent | OVP-T3-21 |

@@ -20,13 +20,10 @@ The orchestrator gives you:
 
 Read these files completely:
 
-1. `.claude/skills/issue-to-pr/rules/architecture.md`
-2. `.claude/skills/issue-to-pr/rules/domain.md`
-3. `.claude/skills/issue-to-pr/rules/code-style.md`
-4. `.claude/skills/issue-to-pr/rules/git-conventions.md`
-5. `.claude/skills/issue-to-pr/prompts/implementer.md`: your detailed method and the required output format
-6. `<run folder>/plan.md`: the plan you implement
-7. `<run folder>/branch.md`: the task ID and branch
+1. `SOUL.md` in the repository root: identity, architecture, domain, coding, test and git rules, and your boundaries
+2. `.claude/skills/issue-to-pr/prompts/implementer.md`: your detailed method and the required output format
+3. `<run folder>/plan.md`: the plan you implement
+4. `<run folder>/branch.md`: the task ID and branch
 
 Stop and write `<run folder>/implementation.md` with `Status: failed` and the reason if:
 

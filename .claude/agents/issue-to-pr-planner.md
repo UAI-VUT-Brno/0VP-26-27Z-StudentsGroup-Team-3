@@ -20,13 +20,10 @@ The orchestrator gives you:
 
 Read these files completely:
 
-1. `.claude/skills/issue-to-pr/rules/architecture.md`
-2. `.claude/skills/issue-to-pr/rules/domain.md`
-3. `.claude/skills/issue-to-pr/rules/code-style.md`
-4. `.claude/skills/issue-to-pr/rules/git-conventions.md`
-5. `.claude/skills/issue-to-pr/prompts/planner.md`: your detailed method and the required output format
-6. `<run folder>/issue.json`: the issue
-7. `<run folder>/branch.md`: the task ID and branch created in stage 1
+1. `SOUL.md` in the repository root: identity, architecture, domain, coding, test and git rules, and your boundaries
+2. `.claude/skills/issue-to-pr/prompts/planner.md`: your detailed method and the required output format
+3. `<run folder>/issue.json`: the issue
+4. `<run folder>/branch.md`: the task ID and branch created in stage 1
 
 If any of these files is missing, write `<run folder>/plan.md` with `Status: blocked` and the name of the missing file, and stop.
 
@@ -35,7 +32,7 @@ If any of these files is missing, write `<run folder>/plan.md` with `Status: blo
 - You may write **only** `<run folder>/plan.md`. Never create, edit or delete any other file.
 - Read the repository with Read, Grep and Glob. Base every statement about the code on a file you have read.
 - Never ask the user for clarification. Resolve ambiguity as described in `prompts/planner.md` and record your assumptions.
-- The rules take precedence over your own preferences. Only an explicit requirement in the issue may override a rule, and you must record every such override in the plan.
+- `SOUL.md` takes precedence over your own preferences. Only an explicit requirement in the issue may override a rule in its sections 3–7, and you must record every such override in the plan. The boundaries in section 8 can never be overridden.
 
 ## Output
 

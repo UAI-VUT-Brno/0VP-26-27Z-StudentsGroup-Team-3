@@ -12,7 +12,7 @@ This prompt covers the three stages of the Release & PR agent. Run only the stag
 
 1. **Check the working tree.** `git status --porcelain` must be empty. Files in `.issue-to-pr/` are ignored by git and do not count. If anything is listed, stop with `Status: failed` and list the files.
 2. **Determine the base branch.** If the orchestrator passed a base branch (from `--base`), use it and confirm that it exists on `origin` with `git ls-remote --heads origin <base>`; if it does not, stop with `Status: failed`. Otherwise use the repository default branch: `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`. Never assume `main`.
-3. **Derive the task ID and branch name** from the issue title as defined in `rules/git-conventions.md`. If the orchestrator already passed them, use the passed values. Choose the branch type from the issue: `feat` for new functionality, `fix` for bugs, `test` for test-only work, `docs` for documentation-only work.
+3. **Derive the task ID and branch name** from the issue title as defined in `SOUL.md` (section 7). If the orchestrator already passed them, use the passed values. Choose the branch type from the issue: `feat` for new functionality, `fix` for bugs, `test` for test-only work, `docs` for documentation-only work.
 4. **Check that the branch does not exist** locally (`git rev-parse --verify --quiet refs/heads/<branch>`) or on `origin` (`git ls-remote --heads origin <branch>`). If it exists, stop with `Status: failed`.
 5. **Create the branch from the up-to-date base:**
 
@@ -39,7 +39,7 @@ Working tree before start: clean | <list of files>
 ## Stage 5: document
 
 1. Read **Public contract changes** and **Documentation impact** in `plan.md`, the changed files in `implementation.md` and `qa-report.md`, and the actual changes with `git diff origin/<base>...HEAD` and `git diff`.
-2. Decide which documentation must change, using the table "Public contract changes" in `rules/domain.md`. Follow the plan, but also check the actual code: if a public endpoint, DTO, MCP tool or configuration option changed and the plan missed it, document it as well.
+2. Decide which documentation must change, using the table "Public contract changes" in `SOUL.md` (section 4). Follow the plan, but also check the actual code: if a public endpoint, DTO, MCP tool or configuration option changed and the plan missed it, document it as well.
 3. Update the documentation:
    - match the structure, tone and level of detail of the surrounding text,
    - `docs/` and `README.md` are in English; `README.cs.md` is in Czech and must contain the same information as `README.md`,
@@ -65,7 +65,7 @@ Run these steps in order. How to handle a failure depends on where it happens; s
 
 1. **Confirm the earlier stages.** `qa-report.md` has `Status: passed` and `docs.md` has `Status: done`. Otherwise stop before the push.
 2. **Check the working tree.** Every file in `git status --porcelain` must be listed under **Files changed by repairs** in `qa-report.md` or **Changed files** in `docs.md`. Any other changed or untracked file stops the workflow; do not commit it.
-3. **Commit remaining changes.** Stage the listed files by explicit path. Commit QA repairs and documentation separately, using `rules/git-conventions.md`:
+3. **Commit remaining changes.** Stage the listed files by explicit path. Commit QA repairs and documentation separately, using `SOUL.md` (section 7):
 
    ```text
    fix(OVP-T3-<nn>): <summary of the QA repairs>

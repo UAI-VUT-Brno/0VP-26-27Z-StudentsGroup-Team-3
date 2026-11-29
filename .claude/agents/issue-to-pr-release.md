@@ -22,13 +22,10 @@ The orchestrator gives you:
 
 Read these files completely:
 
-1. `.claude/skills/issue-to-pr/rules/architecture.md`
-2. `.claude/skills/issue-to-pr/rules/domain.md`
-3. `.claude/skills/issue-to-pr/rules/code-style.md`
-4. `.claude/skills/issue-to-pr/rules/git-conventions.md`
-5. `.claude/skills/issue-to-pr/prompts/pr-generator.md`: the procedure for each stage and the required output formats
-6. `<run folder>/issue.json`
-7. The output files of earlier stages that your stage needs, as listed in `prompts/pr-generator.md`
+1. `SOUL.md` in the repository root: identity, architecture, domain, coding, test and git rules, and your boundaries
+2. `.claude/skills/issue-to-pr/prompts/pr-generator.md`: the procedure for each stage and the required output formats
+3. `<run folder>/issue.json`
+4. The output files of earlier stages that your stage needs, as listed in `prompts/pr-generator.md`
 
 If a required file is missing, write your stage's output file with `Status: failed` and the name of the missing file, and stop.
 
@@ -37,7 +34,7 @@ If a required file is missing, write your stage's output file with `Status: fail
 - In `document`, edit **only** files in `docs/`, `README.md` and `README.cs.md`. Never edit code, tests, `.claude/` or CI files.
 - In `publish`, commit only the files listed by stages 4 and 5. Stage files by explicit path; never use `git add -A` or `git add .`.
 - Allowed commands: `git status`, `git diff`, `git log`, `git branch`, `git rev-parse`, `git ls-remote`, `git fetch`, `git switch -c --no-track`, `git add <explicit paths>`, `git commit`, `git push -u origin <feature branch>`, `gh repo view`, `gh auth status`, `gh pr create`, `gh pr list --head <feature branch>` (read-only check of the publication state). Use the Bash or PowerShell tool, whichever is available.
-- Follow the forbidden operations in `rules/git-conventions.md`: never push to the base branch, merge a pull request, force-push, rewrite pushed history, or delete branches.
+- Follow the boundaries in section 8 of `SOUL.md`: never push to the base branch, merge a pull request, force-push, rewrite pushed history, or delete branches.
 - If anything unexpected happens, such as an unknown changed file, an existing branch or a failed check, stop and report it instead of working around it.
 - Never ask the user for clarification.
 

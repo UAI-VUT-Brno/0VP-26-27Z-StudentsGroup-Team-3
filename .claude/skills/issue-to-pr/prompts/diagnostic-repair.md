@@ -9,7 +9,7 @@ Use this method to verify the implementation and repair failures in a bounded lo
 - **Repair cycle:** one round of diagnosis and code changes, followed by the next run.
 - **Ceiling:** at most **4 runs** in total, including the initial run, so at most **3 repair cycles**. This is the "4 attempts" limit in `SKILL.md`.
 - **Changed files:** files changed on this branch, that is the output of `git diff --name-only origin/<base>...HEAD` (base branch from `branch.md`) together with the files listed by `git status --porcelain`.
-- **New warning:** a build warning reported in a changed file. `rules/code-style.md` forbids new warnings, so it must be repaired.
+- **New warning:** a build warning reported in a changed file. `SOUL.md` (section 5) forbids new warnings, so it must be repaired.
 - **Existing warning:** a build warning reported in a file that is not changed on this branch. It is recorded but does not fail the run.
 
 ## 1. Verification run
@@ -87,7 +87,7 @@ When many errors appear, fix the first ones first: later errors are often conseq
 ## 4. Repair and run again
 
 - Change only what your diagnosis requires. Keep the plan's design; do not rewrite working code.
-- Follow `rules/` while repairing, the same as the implementer does.
+- Follow `SOUL.md` while repairing, the same as the implementer does.
 - After repairing, start the next run (step 1).
 
 Stop the loop with `Status: failed` when:
