@@ -209,3 +209,5 @@ Lokální spuštění, kontrakty nástrojů a omezení popisuje [dokumentace MCP
 Skill `/issue-to-pr` pro Claude Code autonomně implementuje GitHub issue a vytvoří ověřený pull request. Podrobnosti popisuje [dokumentace skillu](.claude/skills/issue-to-pr/README.md).
 
 Návrh workflow a jeho srovnání s GitHub Copilotem popisuje [technická zpráva s benchmarkem](docs/issue-to-pr-report.md) (v angličtině).
+
+Všichni agenti projektu se řídí souborem [`SOUL.md`](SOUL.md), který definuje jejich identitu, pravidla kódu a architektury tohoto repozitáře a hranice toho, co smějí dělat (v angličtině).

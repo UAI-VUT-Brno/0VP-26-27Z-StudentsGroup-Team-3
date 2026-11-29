@@ -32,7 +32,7 @@ The workflow runs in **Claude Code** in `auto` permission mode. Claude Code disc
 | QA & Self-Healing agent | `.claude/agents/issue-to-pr-qa.md` | Builds, tests, diagnoses and repairs failures |
 | Release & PR agent | `.claude/agents/issue-to-pr-release.md` | Creates the branch, updates documentation, commits the rest, pushes and opens the pull request |
 | Prompt library | `.claude/skills/issue-to-pr/prompts/` | Detailed method and output format for each stage |
-| Rules | `.claude/skills/issue-to-pr/rules/` | Architecture, domain, code style and git conventions of this repository |
+| Rules | `SOUL.md` (repository root) | Agent identity, architecture, domain, coding, test and git rules and agent boundaries; until OVP-T3-24 in four files in `.claude/skills/issue-to-pr/rules/` |
 
 The pack has 17 files with about 1,300 lines in total.
 
@@ -80,6 +80,8 @@ Generic instructions such as "write clean code" do not tell an agent where code 
 - **`git-conventions.md`:** branch names, Conventional Commits with the task ID as scope, pull request template and forbidden operations.
 
 Every subagent must read all four rule files before acting. A missing file stops the workflow.
+
+Since OVP-T3-24, the four files are consolidated into `SOUL.md` in the repository root. Its sections 3–7 keep the same rules; sections 1–2 add the identity of the agents and the precedence of rules, and section 8 adds permissions, forbidden operations and review boundaries. The benchmark runs in section 5 used the four rule files.
 
 ### 3.2 Role prompts and stage prompts
 
