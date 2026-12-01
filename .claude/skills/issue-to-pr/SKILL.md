@@ -1,9 +1,9 @@
 ---
 name: issue-to-pr
 description: Autonomously implement a GitHub issue of this repository end to end, from issue intake to a verified pull request. Invoke manually with /issue-to-pr <issue>.
-argument-hint: "<#number | number | issue URL> [--base <branch>] [--dry-run]"
+argument-hint: "<#number | number | issue URL> [--base <branch>] [--dry-run] [--no-review]"
 disable-model-invocation: true
-allowed-tools: Read, Grep, Glob, Write, Edit, Agent, Bash(gh issue view *), Bash(gh repo view *), Bash(git status *), Bash(git rev-parse *), Bash(git remote *), Bash(git branch *), Bash(git ls-remote *), Bash(mkdir *)
+allowed-tools: Read, Grep, Glob, Write, Edit, Agent, Bash(gh issue view *), Bash(gh repo view *), Bash(git status *), Bash(git rev-parse *), Bash(git remote *), Bash(git branch *), Bash(git ls-remote *), Bash(gh pr view *), Bash(gh pr review *), Bash(gh pr comment *), Bash(mkdir *)
 ---
 
 # /issue-to-pr
@@ -19,7 +19,8 @@ Parse `$ARGUMENTS`. Exactly one issue reference is required, as the first argume
 | Flag | Meaning |
 |---|---|
 | `--base <branch>` | Use `<branch>` instead of the repository default branch as the base of the feature branch and the target of the pull request, for example for benchmark runs on a baseline branch |
-| `--dry-run` | Validate and preview without changing anything (section 4) |
+| `--dry-run` | Validate and preview without changing anything (section 4); the review stage never runs |
+| `--no-review` | Skip stage 7: do not run the C# reviewer on the created pull request |
 
 Accepted issue formats:
 
@@ -40,7 +41,7 @@ On invalid input, stop and reply with:
 
 ```text
 issue-to-pr: invalid input "<input>".
-Usage: /issue-to-pr <#number | number | issue URL> [--base <branch>] [--dry-run]
+Usage: /issue-to-pr <#number | number | issue URL> [--base <branch>] [--dry-run] [--no-review]
 ```
 
 ## 2. Issue ingestion
@@ -84,7 +85,7 @@ If `--dry-run` is present, stop after reading `SOUL.md` and reply with:
 - the derived task ID and branch name,
 - the base branch: the `--base` value, or the repository default branch,
 - whether `SOUL.md` was found,
-- the stages that would run and the subagent assigned to each,
+- the stages that would run and the subagent assigned to each; stage 7 (review) is listed as skipped because a dry run creates no pull request,
 - the result of the working-tree check (`git status --porcelain`), without changing anything.
 
 Do not create branches, edit files outside `.issue-to-pr/` or call subagents in a dry run.
@@ -103,8 +104,9 @@ Run the stages in this order. Pass each subagent the issue number and the run fo
 | 4 | Verify: build and test with self-healing, at most 4 attempts; list every file changed by repairs | `issue-to-pr-qa` | `qa-report.md` |
 | 5 | Document: update `docs/` and `README.md` if contracts or configuration changed; list every changed file | `issue-to-pr-release` | `docs.md` |
 | 6 | Publish: commit remaining verified changes, validate the full branch diff, push, create the pull request | `issue-to-pr-release` | `pr.md` |
+| 7 | Review: run the C# reviewer on the created pull request and post its report as one comment; skipped with `--no-review` | `csharp-reviewer` | `review.md` |
 
-All subagents follow `SOUL.md` and use the stage prompts in `prompts/`. Their roles and tool permissions are described in `agents/`.
+All subagents follow `SOUL.md` and use the stage prompts in `prompts/`; the C# reviewer uses `.claude/skills/review-pr/prompts/review.md`. Their roles and tool permissions are described in `agents/`.
 
 Stage 1 determines the base branch: the `--base` value if it was given, otherwise the repository default branch (`gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`). It records the base in `branch.md`. All later stages, including the pull request target, use this recorded value; never assume `main`.
 
@@ -122,6 +124,7 @@ After each stage, read the `Status:` line of its output file. Continue only when
 | 4 | Verify | `qa-report.md` | `Status: passed` |
 | 5 | Document | `docs.md` | `Status: done` |
 | 6 | Publish | `pr.md` | `Status: done` |
+| 7 | Review | `review.md` | – (final stage; see **Stage 7**) |
 
 The existence of an output file is not proof that the stage succeeded. If the file is missing, has no `Status:` line, or reports any other value, stop immediately and do not start the next stage. In particular, never start the planner unless `branch.md` reports `Status: done`, and never start publishing unless `docs.md` reports `Status: done`.
 
@@ -138,6 +141,20 @@ Run these steps in order. If a step before the push fails, stop without pushing 
 7. **Create the pull request.** `gh pr create --base <base> --head <branch> --title "<title>" --body-file <file>`, with the title and body defined in `SOUL.md` (section 7). Record the URL in `pr.md`.
 
 Never merge the pull request.
+
+### Stage 7: review
+
+Run this stage only if `pr.md` reports `Status: done` with a pull request URL, and `--no-review` was not given. It reuses the C# reviewer of `/review-pr` (`.claude/agents/csharp-reviewer.md`), with the same report format and boundaries.
+
+1. **Ingest the pull request.** Run `gh pr view <pr_number> --json number,title,body,state,isDraft,isCrossRepository,author,baseRefName,headRefName,headRefOid,url,additions,deletions,files` and write the result to `pr.json` in the run folder, replacing any older file. `issue.json` from section 2 already describes the task.
+2. **Review.** Invoke the `csharp-reviewer` subagent with the pull request number, the run folder path, build verification enabled, and `headRefOid` as the head commit. The reviewer builds and tests the published head independently of stage 4, because stage 6 may have added documentation commits, for example a regenerated `docs/openapi.json`.
+3. **Check the report.** Accept `review.md` only if its first line is `Status: done` and its `Head:` line equals `headRefOid` from the new `pr.json`. This also rejects a `review.md` left over from an earlier run, because that run reviewed another commit.
+4. **Re-check the pull request.** Run `gh pr view <pr_number> --json state,headRefOid`. If the pull request is no longer open or has another head commit, do not post.
+5. **Publish.** Write everything in `review.md` after the first line that consists only of `---` to `comment.md` and post it with `gh pr review <pr_number> --comment --body-file .issue-to-pr/<number>/comment.md`. If that fails, use `gh pr comment <pr_number> --body-file .issue-to-pr/<number>/comment.md`. Post exactly one comment.
+
+The review never triggers code changes: do not repair findings, commit, push, approve, request changes or merge. Blocking findings are reported in the final report for a human to decide.
+
+Stage 7 cannot undo stage 6. If it fails at any step (subagent unavailable, `Status: failed`, wrong `Head:`, the pull request changed, posting failed), do not stop the workflow as failed: the pull request exists and stays as it is. Record the reason and report it under **Review** in the final report.
 
 ## 6. Stop conditions
 
@@ -160,7 +177,8 @@ When all stages succeed, reply with a short summary:
 - issue number and title,
 - branch name and pull request URL,
 - build and test result, including the number of repair cycles,
-- path to the run folder with all stage outputs.
+- path to the run folder with all stage outputs,
+- **Review:** the verdict and the number of findings by severity from `review.md`, with one line per `blocking` finding (file, line and summary), and whether the comment was posted; or `skipped (--no-review)`, or `failed: <reason>` if stage 7 did not complete.
 
 When the workflow stops, reply with a failure report:
 

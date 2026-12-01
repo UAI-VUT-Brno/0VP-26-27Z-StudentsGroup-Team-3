@@ -1,6 +1,6 @@
 # `/issue-to-pr` agentic pack
 
-An agentic workflow that takes a GitHub issue of this repository and autonomously turns it into a verified pull request: it analyzes the issue, creates a branch, implements the change across all layers, builds and tests with automatic repair, updates documentation, and opens the pull request.
+An agentic workflow that takes a GitHub issue of this repository and autonomously turns it into a verified pull request: it analyzes the issue, creates a branch, implements the change across all layers, builds and tests with automatic repair, updates documentation, opens the pull request, and finally runs the C# reviewer on it.
 
 ## Runtime
 
@@ -30,6 +30,12 @@ Add `--base <branch>` to start the feature branch from another existing branch a
 /issue-to-pr #54 --base benchmark/base-t3-10
 ```
 
+After the pull request is created, stage 7 runs the C# reviewer (`/review-pr`, see `.claude/skills/review-pr/README.md`) on it and posts one review comment. Add `--no-review` to skip this stage; a dry run never reaches it:
+
+```text
+/issue-to-pr #42 --no-review
+```
+
 For an unattended run, start Claude Code in a permission mode that does not stop for approvals, for example `auto`.
 
 ## Architecture
@@ -44,11 +50,14 @@ flowchart LR
     O -->|5 document, 6 publish| R
     Q -.->|repair, max 4 attempts| Q
     R --> PR[(Pull request)]
+    O -->|7 review| C[C# reviewer]
+    C -->|one comment| PR
 ```
 
 | Component | Location | Responsibility |
 |---|---|---|
-| Orchestrator | `SKILL.md` | Input validation, issue ingestion, loading `SOUL.md`, stage order, stop conditions, final report |
+| Orchestrator | `SKILL.md` | Input validation, issue ingestion, loading `SOUL.md`, stage order, stop conditions, publishing the review comment, final report |
+| C# reviewer | `.claude/agents/csharp-reviewer.md` | Stage 7: reviews the created pull request against `SOUL.md`; shared with `/review-pr` |
 | Rules | `SOUL.md` (repository root) | Identity, architecture, domain, coding, test and git rules and agent boundaries; read by the orchestrator and every subagent |
 | Prompts | `prompts/` | Stage-specific instructions for planning, implementation, repair and PR text |
 | Agent roles | `agents/`, `.claude/agents/` | Role descriptions and tool permissions of the subagents |
@@ -66,6 +75,9 @@ Every run stores its intermediate results in `.issue-to-pr/<issue_number>/`. The
 | `qa-report.md` | QA agent | Build and test results of every attempt, files changed by repairs |
 | `docs.md` | Release & PR agent | Changed documentation files, or the reason none were needed |
 | `pr.md` | Release & PR agent | Pull request URL and body |
+| `pr.json` | Orchestrator | Pull request metadata for the review, including the published head commit |
+| `review.md` | C# reviewer | Review status, reviewed head commit, verdict and the report |
+| `comment.md` | Orchestrator | The report as posted to the pull request |
 
 These files serve as the execution record for the benchmark and the report.
 
@@ -83,6 +95,17 @@ Stage 3 commits the implementation. Stages 4 (QA repairs) and 5 (documentation) 
 
 The workflow never merges the pull request.
 
+## Review stage
+
+Stage 7 runs after the pull request is created, unless `--no-review` is given:
+
+1. The orchestrator saves the pull request metadata to `pr.json`, including the published head commit.
+2. The C# reviewer builds and tests that commit in a temporary worktree and reviews the changes against `SOUL.md`. This is independent of stage 4, because stage 6 may have added documentation commits.
+3. The orchestrator accepts `review.md` only for the published head commit, re-checks that the pull request has not changed, and posts the report as one comment.
+4. Blocking findings are listed in the final run summary. The workflow does not repair them automatically; a human decides what to do.
+
+A failed review does not undo the pull request: the final report states why the review did not complete.
+
 ## Implementation status
 
 | Part | Issue |
@@ -92,3 +115,4 @@ The workflow never merges the pull request.
 | Planner and C# Implementation agents | OVP-T3-19 |
 | QA agent with self-healing loop | OVP-T3-20 |
 | Release & PR agent | OVP-T3-21 |
+| Review stage with the C# reviewer | OVP-T3-26 |
