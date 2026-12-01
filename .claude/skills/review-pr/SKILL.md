@@ -47,7 +47,7 @@ Usage: /review-pr <#number | number | pull request URL> [--dry-run] [--no-build]
 Fetch the pull request:
 
 ```bash
-gh pr view <number> --json number,title,body,state,isDraft,author,baseRefName,headRefName,headRefOid,url,additions,deletions,files
+gh pr view <number> --json number,title,body,state,isDraft,isCrossRepository,author,baseRefName,headRefName,headRefOid,url,additions,deletions,files
 ```
 
 Stop if:
@@ -57,9 +57,24 @@ Stop if:
 
 Draft pull requests are reviewed like any other.
 
-Create the run folder `.review-pr/<number>/` in the repository root (ignored by git) and save the JSON as `pr.json`.
+### Run folder
 
-If the pull request body contains a closing keyword (`Closes #<n>`, `Fixes #<n>`, `Resolves #<n>`) or `Refs #<n>`, fetch the referenced issue with `gh issue view <n> --json number,title,body,state,url` and save it as `issue.json`. The reviewer uses it to judge whether the change matches its task. If there is no reference, continue without it.
+Every run uses a **new, empty** run folder, so a run can never read or publish artifacts of an earlier run:
+
+1. List the existing run folders of this pull request with Glob: `.review-pr/<number>/run-*`.
+2. Take the next free number: `run-1` if there is none, otherwise the highest existing number plus one.
+3. Create `.review-pr/<number>/run-<k>/` (ignored by git) and save the JSON as `pr.json` in it.
+
+All paths below refer to this run folder. Never read, reuse or publish a file from another `run-*` folder.
+
+### Build verification and untrusted code
+
+Building and testing a pull request runs its code, including MSBuild targets, package restore and tests. A temporary worktree isolates the working copy, but it is not a security sandbox. Build verification is therefore enabled only for pull requests from branches of this repository:
+
+- If `isCrossRepository` is `true` (the pull request comes from a fork), disable build verification even without `--no-build` and mention it in the final report.
+- `--no-build` disables it for any pull request.
+
+If the pull request body contains a closing keyword (`Closes #<n>`, `Fixes #<n>`, `Resolves #<n>`) or `Refs #<n>`, fetch the referenced issue with `gh issue view <n> --json number,title,body,state,url` and save it as `issue.json` in the run folder. The reviewer uses it to judge whether the change matches its task. If there is no reference, continue without it; because the run folder is new, no `issue.json` from an earlier run can be present.
 
 ## 3. Rules
 
@@ -73,13 +88,27 @@ Invoke the `csharp-reviewer` subagent with:
 
 - the pull request number,
 - the run folder path,
-- whether build verification is enabled (disabled with `--no-build`).
+- whether build verification is enabled (disabled with `--no-build` or for a pull request from a fork),
+- the head commit to review: `headRefOid` from `pr.json`.
 
 The subagent fetches the pull request head, reviews the diff and writes `<run folder>/review.md` in the format defined in `prompts/review.md`.
 
-After the subagent finishes, read the first line of `review.md`. Continue only if it is `Status: done`. The existence of the file is not proof that the review succeeded: if the file is missing, has no `Status:` line, or reports `Status: failed`, stop and report the reason from the file.
+After the subagent finishes, read the status lines of `review.md` in the current run folder. Continue only if:
+
+- the first line is `Status: done`, and
+- the `Head:` line equals `headRefOid` from `pr.json`.
+
+The existence of the file is not proof that the review succeeded: if the file is missing, has no `Status:` or `Head:` line, reports `Status: failed`, or names another commit, stop and report the reason.
 
 ## 5. Publish
+
+Immediately before publishing, check that the pull request has not changed during the review:
+
+```bash
+gh pr view <number> --json state,headRefOid
+```
+
+If the pull request is no longer open, or its `headRefOid` differs from the reviewed commit, do not post anything. Stop and report that the pull request changed during the review and must be reviewed again.
 
 The comment body is everything in `review.md` after the first line that consists only of `---`. Write it to `<run folder>/comment.md` unchanged.
 
@@ -87,10 +116,10 @@ The comment body is everything in `review.md` after the first line that consists
 - Otherwise, post the comment as a pull request review:
 
   ```bash
-  gh pr review <number> --comment --body-file .review-pr/<number>/comment.md
+  gh pr review <number> --comment --body-file .review-pr/<number>/run-<k>/comment.md
   ```
 
-  If this command fails, post the same file as a regular pull request comment with `gh pr comment <number> --body-file .review-pr/<number>/comment.md` and mention the fallback in the final report. Post exactly one comment per run.
+  If this command fails, post the same file as a regular pull request comment with `gh pr comment <number> --body-file .review-pr/<number>/run-<k>/comment.md` and mention the fallback in the final report. Post exactly one comment per run.
 
 Never use `--approve` or `--request-changes`, never push, never merge, and never edit the pull request. Approval and merge decisions belong to humans (`SOUL.md`, section 8).
 
@@ -101,7 +130,8 @@ Stop the review and report the reason if:
 - the input is invalid or the pull request cannot be used (sections 1 and 2),
 - `SOUL.md` is missing (section 3),
 - the subagent is not available or does not produce `review.md`,
-- `review.md` does not report `Status: done`,
+- `review.md` does not report `Status: done` or names another head commit than `pr.json`,
+- the pull request was closed, merged or received new commits during the review,
 - `review.md` has no `---` separator line, so the comment body cannot be extracted,
 - both posting commands fail.
 

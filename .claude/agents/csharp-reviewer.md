@@ -14,8 +14,9 @@ Your job is to review the changes of one pull request against the rules of this 
 The orchestrator gives you:
 
 - the pull request number,
-- the run folder path, for example `.review-pr/62/`,
-- whether build verification is enabled.
+- the run folder path, for example `.review-pr/62/run-1/`,
+- whether build verification is enabled,
+- the head commit to review (`headRefOid`).
 
 ## Before you start
 
@@ -32,9 +33,11 @@ If any of the first three files is missing, write `<run folder>/review.md` with 
 
 - You may write **only** `<run folder>/review.md`. Never create, edit or delete any other file of the repository.
 - Never check out the pull request branch in the main working tree and never change its current branch. Read the pull request head with `git fetch origin pull/<number>/head` and `git show <sha>:<path>`.
+- Read **all** repository code relevant to the review, including unchanged files, from the reviewed commit (`git show <sha>:<path>`, `git grep <pattern> <sha>`) or from its worktree, never from the main working tree, which may contain unrelated local changes. Only `SOUL.md` and the files in `.claude/` that define your task are read from the main working tree.
 - For build verification, use a separate detached worktree in `<run folder>/worktree` and remove it when you are done, as described in `prompts/review.md`.
-- Allowed git commands: `git fetch`, `git show`, `git diff`, `git log`, `git rev-parse`, `git worktree add --detach`, `git worktree remove`, `git worktree prune`. Never commit, push, reset, rebase, merge or delete branches.
+- Allowed git commands: `git fetch`, `git show`, `git diff`, `git grep`, `git log`, `git rev-parse`, `git worktree add --detach`, `git worktree remove`, `git worktree prune`. Never commit, push, reset, rebase, merge or delete branches.
 - Allowed GitHub CLI commands: read-only `gh pr view` and `gh pr diff`. Never approve, request changes, comment, edit, close or merge; the orchestrator publishes your report.
+- Building and testing runs the code of the pull request. The worktree isolates the working copy but is not a security sandbox, and the command limits above are instructions, not technical restrictions. Build only when the orchestrator enables verification; it disables it for pull requests from forks.
 - Base every finding on code you have read at the pull request head. Never invent files, lines, rules or test results.
 - Never ask the user for clarification. Record uncertainty in the report instead.
 

@@ -22,7 +22,7 @@ Options:
 
 | Option | Effect |
 |---|---|
-| `--dry-run` | Runs the full review and saves the report to `.review-pr/<n>/comment.md` without posting it |
+| `--dry-run` | Runs the full review and saves the report to `.review-pr/<n>/run-<k>/comment.md` without posting it |
 | `--no-build` | Skips the build and test verification of the pull request head (faster; the report says the verification was skipped) |
 
 ```text
@@ -30,7 +30,15 @@ Options:
 /review-pr #62 --no-build
 ```
 
-The main working tree is never changed: the reviewer reads the pull request head with `git fetch` and `git show` and builds it in a temporary worktree in `.review-pr/<n>/worktree`, which it removes afterwards. The working tree does not need to be clean.
+The main working tree is never changed and never used as a source of code: the reviewer reads all files from the pull request head with `git fetch`, `git show` and `git grep` and builds it in a temporary worktree in the run folder, which it removes afterwards. The working tree therefore does not need to be clean.
+
+## Security
+
+Build verification runs the code of the pull request, including MSBuild targets, package restore and tests. The temporary worktree isolates the working copy, but it is **not a security sandbox**, and the reviewer's limits on `git` and `gh` commands are instructions, not technical restrictions.
+
+- Use build verification only for trusted pull requests, such as branches of this repository created by the team.
+- Pull requests from forks are reviewed without build verification automatically.
+- For any other pull request you do not trust, use `--no-build`, or run the review in an isolated environment (for example a disposable virtual machine or container).
 
 ## Architecture
 
@@ -50,13 +58,13 @@ flowchart LR
 | Review prompt | `prompts/review.md` | Review method, checklist, severity rules and the exact report format |
 | Rules | `SOUL.md` (repository root) | Rules the changes are checked against, review boundaries and severities |
 
-All files of one review are stored in `.review-pr/<n>/` (ignored by git):
+Every run creates a new, empty folder `.review-pr/<n>/run-<k>/` (ignored by git), so a run never reads or publishes artifacts of an earlier run:
 
 | File | Content |
 |---|---|
 | `pr.json` | The pull request as returned by `gh pr view` |
 | `issue.json` | The issue referenced in the pull request body, if any |
-| `review.md` | Status lines for the orchestrator and the report |
+| `review.md` | Status lines for the orchestrator (status, reviewed head commit, verdict) and the report |
 | `comment.md` | The report as posted to the pull request |
 
 ## Review checklist
@@ -68,7 +76,7 @@ All files of one review are stored in `.review-pr/<n>/` (ignored by git):
 | Layering | 3 | Project references, storage only through `ITodoRepository`, mapping in `TodoMapper`, `TimeProvider` |
 | Domain rules | 4 | Optimistic concurrency and `409`, ProblemDetails, `[ProducesResponseType]`, validation |
 | Tests | 6 | Success and failure tests for new behavior, test location and naming, no weakened tests |
-| Documentation | 4 | `docs/OpenAPI.md`, `docs/openapi.json`, `docs/MCP.md`, both READMEs |
+| Documentation | 4 | Files from the "Public contract changes" table in `SOUL.md`, `docs/openapi.json`, both READMEs |
 
 Git conventions (`SOUL.md`, section 7) are reported as `nit`, because fixing them would require rewriting history.
 
@@ -123,7 +131,8 @@ The review stops with a clear message when:
 - the input is not a pull request reference of this repository (`/review-pr abc`, an issue URL, unknown flags),
 - the pull request does not exist or is merged or closed,
 - `SOUL.md` is missing,
-- the reviewer does not produce a report with `Status: done`.
+- the reviewer does not produce a report with `Status: done` for the expected head commit,
+- the pull request receives new commits, or is closed or merged, during the review; nothing is posted and the review must be run again.
 
 ## History
 
