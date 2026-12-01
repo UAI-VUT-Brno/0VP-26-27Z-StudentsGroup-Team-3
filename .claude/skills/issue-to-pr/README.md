@@ -75,9 +75,8 @@ Every run stores its intermediate results in `.issue-to-pr/<issue_number>/`. The
 | `qa-report.md` | QA agent | Build and test results of every attempt, files changed by repairs |
 | `docs.md` | Release & PR agent | Changed documentation files, or the reason none were needed |
 | `pr.md` | Release & PR agent | Pull request URL and body |
-| `pr.json` | Orchestrator | Pull request metadata for the review, including the published head commit |
-| `review.md` | C# reviewer | Review status, reviewed head commit, verdict and the report |
-| `comment.md` | Orchestrator | The report as posted to the pull request |
+| `review-<k>/` | Orchestrator, C# reviewer | Fresh folder for each review: `pr.json` (published head commit), `issue.json`, `review.md`, `comment.md` |
+| `review.md` | Orchestrator | Copy of the accepted report of the current review |
 
 These files serve as the execution record for the benchmark and the report.
 
@@ -99,12 +98,12 @@ The workflow never merges the pull request.
 
 Stage 7 runs after the pull request is created, unless `--no-review` is given:
 
-1. The orchestrator saves the pull request metadata to `pr.json`, including the published head commit.
+1. The orchestrator creates a fresh `review-<k>/` folder and saves the pull request metadata to `pr.json` in it, including the published head commit, so no artifact of an earlier review can be used.
 2. The C# reviewer builds and tests that commit in a temporary worktree and reviews the changes against `SOUL.md`. This is independent of stage 4, because stage 6 may have added documentation commits.
-3. The orchestrator accepts `review.md` only for the published head commit, re-checks that the pull request has not changed, and posts the report as one comment.
+3. The orchestrator accepts `review.md` only from the new folder and for the published head commit, re-checks that the pull request has not changed, posts the report as one comment and copies it to `.issue-to-pr/<n>/review.md`.
 4. Blocking findings are listed in the final run summary. The workflow does not repair them automatically; a human decides what to do.
 
-A failed review does not undo the pull request: the final report states why the review did not complete.
+A failed review does not undo the pull request and does not stop the workflow as failed: the general stop conditions apply only to stages 1–6, and the final report states why the review did not complete.
 
 ## Implementation status
 

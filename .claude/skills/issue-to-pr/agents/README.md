@@ -24,4 +24,4 @@ Every agent receives the issue number and the run folder path from the orchestra
 |---|---|---|
 | `issue-to-pr-planner` | `issue.json`, `branch.md` | `plan.md` |
 | `issue-to-pr-implementer` | `plan.md`, `branch.md` | `implementation.md`, commits on the feature branch |
-| `csharp-reviewer` | `pr.json`, `issue.json` | `review.md` |
+| `csharp-reviewer` | `review-<k>/pr.json`, `review-<k>/issue.json` | `review-<k>/review.md` |

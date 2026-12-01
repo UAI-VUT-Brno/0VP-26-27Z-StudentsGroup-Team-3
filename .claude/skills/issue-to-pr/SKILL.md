@@ -104,7 +104,7 @@ Run the stages in this order. Pass each subagent the issue number and the run fo
 | 4 | Verify: build and test with self-healing, at most 4 attempts; list every file changed by repairs | `issue-to-pr-qa` | `qa-report.md` |
 | 5 | Document: update `docs/` and `README.md` if contracts or configuration changed; list every changed file | `issue-to-pr-release` | `docs.md` |
 | 6 | Publish: commit remaining verified changes, validate the full branch diff, push, create the pull request | `issue-to-pr-release` | `pr.md` |
-| 7 | Review: run the C# reviewer on the created pull request and post its report as one comment; skipped with `--no-review` | `csharp-reviewer` | `review.md` |
+| 7 | Review: run the C# reviewer on the created pull request in a fresh `review-<k>/` folder and post its report as one comment; skipped with `--no-review` | `csharp-reviewer` | `review.md` (copied from `review-<k>/`) |
 
 All subagents follow `SOUL.md` and use the stage prompts in `prompts/`; the C# reviewer uses `.claude/skills/review-pr/prompts/review.md`. Their roles and tool permissions are described in `agents/`.
 
@@ -146,24 +146,28 @@ Never merge the pull request.
 
 Run this stage only if `pr.md` reports `Status: done` with a pull request URL, and `--no-review` was not given. It reuses the C# reviewer of `/review-pr` (`.claude/agents/csharp-reviewer.md`), with the same report format and boundaries.
 
-1. **Ingest the pull request.** Run `gh pr view <pr_number> --json number,title,body,state,isDraft,isCrossRepository,author,baseRefName,headRefName,headRefOid,url,additions,deletions,files` and write the result to `pr.json` in the run folder, replacing any older file. `issue.json` from section 2 already describes the task.
-2. **Review.** Invoke the `csharp-reviewer` subagent with the pull request number, the run folder path, build verification enabled, and `headRefOid` as the head commit. The reviewer builds and tests the published head independently of stage 4, because stage 6 may have added documentation commits, for example a regenerated `docs/openapi.json`.
-3. **Check the report.** Accept `review.md` only if its first line is `Status: done` and its `Head:` line equals `headRefOid` from the new `pr.json`. This also rejects a `review.md` left over from an earlier run, because that run reviewed another commit.
-4. **Re-check the pull request.** Run `gh pr view <pr_number> --json state,headRefOid`. If the pull request is no longer open or has another head commit, do not post.
-5. **Publish.** Write everything in `review.md` after the first line that consists only of `---` to `comment.md` and post it with `gh pr review <pr_number> --comment --body-file .issue-to-pr/<number>/comment.md`. If that fails, use `gh pr comment <pr_number> --body-file .issue-to-pr/<number>/comment.md`. Post exactly one comment.
+1. **Create a fresh review folder.** List the existing review folders of this run folder with Glob (`.issue-to-pr/<number>/review-*`) and create the next free one: `review-1` if there is none, otherwise the highest number plus one. All review artifacts of this stage are written to and read from this new folder only; never read a file from another `review-*` folder or an existing `review.md` in the run folder.
+2. **Ingest the pull request.** Run `gh pr view <pr_number> --json number,title,body,state,isDraft,isCrossRepository,author,baseRefName,headRefName,headRefOid,url,additions,deletions,files` and write the result to `pr.json` in the review folder. Copy `issue.json` from the run folder into the review folder, so the reviewer knows the task.
+3. **Review.** Invoke the `csharp-reviewer` subagent with the pull request number, the review folder as its run folder, build verification enabled, and `headRefOid` as the head commit. The reviewer builds and tests the published head independently of stage 4, because stage 6 may have added documentation commits, for example a regenerated `docs/openapi.json`.
+4. **Check the report.** Accept `review.md` in the review folder only if its first line is `Status: done` and its `Head:` line equals `headRefOid` from `pr.json` in the same folder. Because the folder was created empty in step 1, the report can only come from this run.
+5. **Re-check the pull request.** Run `gh pr view <pr_number> --json state,headRefOid`. If the pull request is no longer open or has another head commit, do not post.
+6. **Publish.** Write everything in `review.md` after the first line that consists only of `---` to `comment.md` in the review folder and post it with `gh pr review <pr_number> --comment --body-file <review folder>/comment.md`. If that fails, use `gh pr comment <pr_number> --body-file <review folder>/comment.md`. Post exactly one comment.
+7. **Store the result.** Copy the accepted `review.md` from the review folder to `.issue-to-pr/<number>/review.md`, replacing any older file, so the result is stored with the other stage outputs. This copy is written only from the accepted report of the current run and is never used as input.
 
 The review never triggers code changes: do not repair findings, commit, push, approve, request changes or merge. Blocking findings are reported in the final report for a human to decide.
 
-Stage 7 cannot undo stage 6. If it fails at any step (subagent unavailable, `Status: failed`, wrong `Head:`, the pull request changed, posting failed), do not stop the workflow as failed: the pull request exists and stays as it is. Record the reason and report it under **Review** in the final report.
+Stage 7 cannot undo stage 6. If it fails at any step (subagent unavailable, missing `review.md`, `Status: failed`, wrong `Head:`, the pull request changed, posting failed), do not stop the workflow as failed: the pull request exists and stays as it is. Record the reason and report it under **Review** in the final report.
 
 ## 6. Stop conditions
+
+These stop conditions apply to stages 1–6. Stage 7 runs after the pull request exists and follows its own failure rules in **Stage 7**: it never stops the workflow as failed.
 
 Stop the workflow and report the reason if:
 
 - the input is invalid or the issue cannot be used (sections 1 and 2),
 - `SOUL.md` is missing (section 3),
 - the working tree is not clean before stage 1,
-- a subagent is not available or does not produce its output file,
+- a subagent of stages 1–6 is not available or does not produce its output file,
 - a stage output file does not report the required status from **Stage results**, for example `branch.md` with `Status: failed`, `plan.md` with `Status: blocked`, `implementation.md` with `Status: failed`, `qa-report.md` with `Status: failed` after at most 4 verification runs, `docs.md` with `Status: failed` or `pr.md` with `Status: failed`,
 - stage 6 finds unexpected or unrelated changes in the working tree,
 - any `git diff --check` validation in stage 6 fails.
