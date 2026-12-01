@@ -302,4 +302,53 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         Assert.Single(all);
         Assert.Empty(filtered);
     }
+
+    private static TodoItem CreatePriorityItem(string title, TodoPriority priority) => new()
+    {
+        Id = Guid.NewGuid(),
+        Title = title,
+        Priority = priority,
+        IsCompleted = false,
+        CreatedAtUtc = DateTimeOffset.UtcNow,
+        UpdatedAtUtc = DateTimeOffset.UtcNow
+    };
+
+    [Fact]
+    public async Task GetAllAsync_FilterByPriority_ReturnsOnlyItemsWithThatPriority()
+    {
+        // Arrange
+        var options = new JsonFileTodoOptions { FilePath = _tempFilePath, SeedSampleData = false };
+        var repo1 = new JsonFileTodoRepository(options, TimeProvider.System, NullLogger<JsonFileTodoRepository>.Instance);
+
+        var highItem = CreatePriorityItem("High task", TodoPriority.High);
+        await repo1.AddAsync(CreatePriorityItem("Low task", TodoPriority.Low));
+        await repo1.AddAsync(CreatePriorityItem("Normal task", TodoPriority.Normal));
+        await repo1.AddAsync(highItem);
+
+        // Act - a second instance reads the same file
+        var repo2 = new JsonFileTodoRepository(options, TimeProvider.System, NullLogger<JsonFileTodoRepository>.Instance);
+        var filtered = await repo2.GetAllAsync(priority: TodoPriority.High);
+
+        // Assert
+        var loaded = Assert.Single(filtered);
+        Assert.Equal(highItem.Id, loaded.Id);
+        Assert.Equal(TodoPriority.High, loaded.Priority);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_PriorityWithoutMatches_ReturnsEmptyList()
+    {
+        // Arrange
+        var options = new JsonFileTodoOptions { FilePath = _tempFilePath, SeedSampleData = false };
+        var repo = new JsonFileTodoRepository(options, TimeProvider.System, NullLogger<JsonFileTodoRepository>.Instance);
+
+        await repo.AddAsync(CreatePriorityItem("Normal task 1", TodoPriority.Normal));
+        await repo.AddAsync(CreatePriorityItem("Normal task 2", TodoPriority.Normal));
+
+        // Act
+        var filtered = await repo.GetAllAsync(priority: TodoPriority.Low);
+
+        // Assert
+        Assert.Empty(filtered);
+    }
 }

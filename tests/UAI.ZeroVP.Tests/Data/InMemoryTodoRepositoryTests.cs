@@ -466,4 +466,77 @@ public class InMemoryTodoRepositoryTests
         // Assert
         Assert.Empty(items);
     }
+
+    private static TodoItem CreatePriorityItem(
+        string title,
+        TodoPriority priority,
+        string? userId = null,
+        bool isCompleted = false) => new()
+    {
+        Id = Guid.NewGuid(),
+        Title = title,
+        UserId = userId,
+        Priority = priority,
+        IsCompleted = isCompleted,
+        CreatedAtUtc = DateTimeOffset.UtcNow,
+        UpdatedAtUtc = DateTimeOffset.UtcNow
+    };
+
+    [Fact]
+    public async Task GetAllAsync_FilterByPriority_ReturnsOnlyItemsWithThatPriority()
+    {
+        // Arrange
+        var repository = CreateEmptyRepository();
+        await repository.AddAsync(CreatePriorityItem("Low task", TodoPriority.Low));
+        await repository.AddAsync(CreatePriorityItem("Normal task", TodoPriority.Normal));
+        await repository.AddAsync(CreatePriorityItem("High task 1", TodoPriority.High));
+        await repository.AddAsync(CreatePriorityItem("High task 2", TodoPriority.High));
+
+        // Act
+        var items = await repository.GetAllAsync(priority: TodoPriority.High);
+
+        // Assert
+        Assert.Equal(2, items.Count);
+        Assert.All(items, item => Assert.Equal(TodoPriority.High, item.Priority));
+    }
+
+    [Fact]
+    public async Task GetAllAsync_PriorityAndOtherFilters_CombinesFilters()
+    {
+        // Arrange
+        var repository = CreateEmptyRepository();
+        await repository.AddAsync(CreatePriorityItem("Karel high open", TodoPriority.High, "karel"));
+        await repository.AddAsync(CreatePriorityItem("Karel high done", TodoPriority.High, "karel", isCompleted: true));
+        await repository.AddAsync(CreatePriorityItem("Karel low open", TodoPriority.Low, "karel"));
+        await repository.AddAsync(CreatePriorityItem("Jana high open", TodoPriority.High, "jana"));
+
+        // Act
+        var openHighKarel = await repository.GetAllAsync(
+            isCompleted: false,
+            userId: "karel",
+            priority: TodoPriority.High);
+        var doneHighKarel = await repository.GetAllAsync(
+            isCompleted: true,
+            userId: "karel",
+            priority: TodoPriority.High);
+
+        // Assert
+        Assert.Equal("Karel high open", Assert.Single(openHighKarel).Title);
+        Assert.Equal("Karel high done", Assert.Single(doneHighKarel).Title);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_PriorityWithoutMatches_ReturnsEmptyList()
+    {
+        // Arrange
+        var repository = CreateEmptyRepository();
+        await repository.AddAsync(CreatePriorityItem("Normal task 1", TodoPriority.Normal));
+        await repository.AddAsync(CreatePriorityItem("Normal task 2", TodoPriority.Normal));
+
+        // Act
+        var items = await repository.GetAllAsync(priority: TodoPriority.Low);
+
+        // Assert
+        Assert.Empty(items);
+    }
 }

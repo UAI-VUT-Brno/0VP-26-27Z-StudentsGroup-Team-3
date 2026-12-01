@@ -33,6 +33,7 @@ public class TodosControllerTests
             var result = await controller.GetAll(
             isCompleted: null,
             userId: null,
+            priority: null,
             cancellationToken: CancellationToken.None);
 
         // Assert
@@ -40,6 +41,60 @@ public class TodosControllerTests
         var items = Assert.IsAssignableFrom<IReadOnlyList<TodoItemDto>>(okResult.Value);
 
         Assert.Empty(items);
+    }
+
+    [Fact]
+    public async Task GetAll_WithPriority_ReturnsOnlyMatchingTodos()
+    {
+        // Arrange
+        var repository = new InMemoryTodoRepository(
+            new InMemoryTodoOptions
+            {
+                SeedSampleData = false
+            });
+
+        var controller = new TodosController(
+            repository,
+            TimeProvider.System,
+            NullLogger<TodosController>.Instance);
+
+        var highItem = new UAI.ZeroVP.Data.Entities.TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "High task",
+            Priority = TodoPriority.High,
+            IsCompleted = false,
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+            UpdatedAtUtc = DateTimeOffset.UtcNow
+        };
+
+        var lowItem = new UAI.ZeroVP.Data.Entities.TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Low task",
+            Priority = TodoPriority.Low,
+            IsCompleted = false,
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+            UpdatedAtUtc = DateTimeOffset.UtcNow
+        };
+
+        await repository.AddAsync(highItem);
+        await repository.AddAsync(lowItem);
+
+        // Act
+        var result = await controller.GetAll(
+            isCompleted: null,
+            userId: null,
+            priority: TodoPriority.High,
+            cancellationToken: CancellationToken.None);
+
+        // Assert
+        var okResult = Assert.IsType<OkObjectResult>(result.Result);
+        var items = Assert.IsAssignableFrom<IReadOnlyList<TodoItemDto>>(okResult.Value);
+        var todo = Assert.Single(items);
+
+        Assert.Equal(highItem.Id, todo.Id);
+        Assert.Equal(TodoPriority.High, todo.Priority);
     }
 
     [Fact]
