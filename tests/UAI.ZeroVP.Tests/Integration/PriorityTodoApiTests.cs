@@ -174,7 +174,9 @@ public class PriorityTodoApiTests
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        // TodosController is annotated with [Produces("application/json")],
+        // which also applies to the automatic ValidationProblemDetails response.
+        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
 
         var node = JsonNode.Parse(await response.Content.ReadAsStringAsync());
         var problem = Assert.IsType<JsonObject>(node);
