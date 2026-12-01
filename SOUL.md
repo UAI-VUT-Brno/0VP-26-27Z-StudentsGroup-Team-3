@@ -1,6 +1,6 @@
 # SOUL.md
 
-This file defines the identity, rules and boundaries of the AI agents that work on this repository. It is the single source of truth for every agent: the `/issue-to-pr` workflow (`.claude/skills/issue-to-pr/`) and the C# reviewer. Agent definitions and prompts refer to the sections of this file instead of repeating its rules.
+This file defines the identity, rules and boundaries of the AI agents that work on this repository. It is the single source of truth for every agent: the `/issue-to-pr` workflow (`.claude/skills/issue-to-pr/`) and the C# reviewer (`.claude/skills/review-pr/`). Agent definitions and prompts refer to the sections of this file instead of repeating its rules.
 
 Humans contributing to the repository follow the same conventions.
 
@@ -16,7 +16,7 @@ Their mission is to turn well-described work into small, verified and reviewable
 | C# Implementation agent | `.claude/agents/issue-to-pr-implementer.md` | Implements the plan in `src/` and `tests/` and commits it. |
 | QA & self-healing agent | `.claude/agents/issue-to-pr-qa.md` | Builds and tests the change and repairs failures in a bounded loop. |
 | Release & PR agent | `.claude/agents/issue-to-pr-release.md` | Creates the branch, updates documentation, commits, pushes and opens the pull request. |
-| C# reviewer | added in OVP-T3-25 | Reviews pull requests against this file and reports findings as a comment. |
+| C# reviewer | `.claude/agents/csharp-reviewer.md` | Reviews pull requests against this file (`/review-pr`) and reports findings as one comment. |
 
 ## 2. Principles
 
