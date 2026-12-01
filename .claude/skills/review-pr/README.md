@@ -6,7 +6,7 @@ The reviewer only comments. It never approves, requests changes, pushes commits 
 
 ## Runtime
 
-The reviewer runs in **Claude Code**. `SKILL.md` in this folder provides the `/review-pr` command; it sets `disable-model-invocation: true`, so a review starts only when a user invokes it. The review itself is done by the `csharp-reviewer` subagent defined in `.claude/agents/csharp-reviewer.md`, where Claude Code enforces its tool restrictions.
+The reviewer runs in **Claude Code**. `SKILL.md` in this folder provides the `/review-pr` command; it sets `disable-model-invocation: true`, so a review starts only when a user invokes it. The review itself is done by the `csharp-reviewer` subagent defined in `.claude/agents/csharp-reviewer.md`. Claude Code enforces its tool list (the reviewer has no Edit tool); the limits on `git` and `gh` commands are defined in its instructions and in `SOUL.md`, section 8.
 
 ## Usage
 
