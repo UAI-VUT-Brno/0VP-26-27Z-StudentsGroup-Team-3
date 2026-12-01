@@ -231,6 +231,7 @@ Původní případové studie z výuky (`case-study-a-dockerfile`, `case-study-b
 ## Další dokumentace
 
 - [Architektura projektu](docs/architecture.md)
+- [Využití standardních abstrakcí .NET](docs/dotnet-abstractions.md) (v angličtině)
 - [Multi-instance JSON úložiště](docs/multi-instance.md)
 - [Docker a Docker Compose](docs/docker.md)
 - [Výkon API](docs/api-performance.md)
