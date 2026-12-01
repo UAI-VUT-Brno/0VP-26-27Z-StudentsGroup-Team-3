@@ -90,6 +90,11 @@ builder.Services.AddHealthChecks();
 builder.Services.AddOpenApi(options =>
 {
     // Align generated schemas with existing request validation.
+    // The generator does not mark value-type properties validated only by
+    // [Range] as required (RepeatCount, Version), although requests without
+    // them fail validation. Add any new required value-type property here.
+    // FirstDueAtUtc is nullable only to detect a missing value; [Required]
+    // makes it mandatory, so it is documented as a plain string.
     options.AddSchemaTransformer((schema, context, cancellationToken) =>
     {
         if (context.JsonTypeInfo.Type == typeof(CreateRecurringTodoRequest))
@@ -115,11 +120,17 @@ builder.Services.AddOpenApi(options =>
     });
 
     // Ensure request body descriptions match the actual request DTOs.
+    // Limited to TodosController, so actions with the same name in other
+    // controllers are not affected. Keep the texts in sync with the
+    // <param name="request"> XML comments of these actions.
     options.AddOperationTransformer((operation, context, cancellationToken) =>
     {
+        var routeValues = context.Description.ActionDescriptor.RouteValues;
+
         if (operation.RequestBody is OpenApiRequestBody requestBody &&
-            context.Description.ActionDescriptor.RouteValues
-                .TryGetValue("action", out var actionName))
+            routeValues.TryGetValue("controller", out var controllerName) &&
+            controllerName == "Todos" &&
+            routeValues.TryGetValue("action", out var actionName))
         {
             requestBody.Description = actionName switch
             {
