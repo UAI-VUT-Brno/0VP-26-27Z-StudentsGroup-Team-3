@@ -204,4 +204,92 @@ public class TodosControllerTests
 
         Assert.Equal(StatusCodes.Status404NotFound, objectResult.StatusCode);
     }
+
+    [Fact]
+    public async Task Complete_AlreadyCompletedTodo_ReturnsTodoWithoutChangingVersion()
+    {
+        // Arrange
+        var repository = new InMemoryTodoRepository(
+            new InMemoryTodoOptions
+            {
+                SeedSampleData = false
+            });
+
+        var controller = new TodosController(
+            repository,
+            TimeProvider.System,
+            NullLogger<TodosController>.Instance);
+
+        var completedAtUtc = new DateTimeOffset(2026, 11, 30, 8, 0, 0, TimeSpan.Zero);
+
+        var item = new UAI.ZeroVP.Data.Entities.TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Already done",
+            Priority = TodoPriority.Normal,
+            IsCompleted = true,
+            CreatedAtUtc = completedAtUtc.AddDays(-1),
+            CompletedAtUtc = completedAtUtc,
+            UpdatedAtUtc = completedAtUtc
+        };
+
+        await repository.AddAsync(item);
+
+        // Act
+        var result = await controller.Complete(
+            item.Id,
+            CancellationToken.None);
+
+        // Assert
+        var okResult = Assert.IsType<OkObjectResult>(result.Result);
+        var todo = Assert.IsType<TodoItemDto>(okResult.Value);
+
+        Assert.True(todo.IsCompleted);
+        Assert.Equal(completedAtUtc, todo.CompletedAtUtc);
+        Assert.Equal(1L, todo.Version);
+
+        var stored = await repository.GetByIdAsync(item.Id);
+        Assert.NotNull(stored);
+        Assert.Equal(1L, stored.Version);
+        Assert.Equal(completedAtUtc, stored.UpdatedAtUtc);
+    }
+
+    [Fact]
+    public async Task Complete_OpenTodo_IncrementsVersion()
+    {
+        // Arrange
+        var repository = new InMemoryTodoRepository(
+            new InMemoryTodoOptions
+            {
+                SeedSampleData = false
+            });
+
+        var controller = new TodosController(
+            repository,
+            TimeProvider.System,
+            NullLogger<TodosController>.Instance);
+
+        var item = new UAI.ZeroVP.Data.Entities.TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Open todo",
+            Priority = TodoPriority.Normal,
+            IsCompleted = false,
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+            UpdatedAtUtc = DateTimeOffset.UtcNow
+        };
+
+        await repository.AddAsync(item);
+
+        // Act
+        var result = await controller.Complete(
+            item.Id,
+            CancellationToken.None);
+
+        // Assert
+        var okResult = Assert.IsType<OkObjectResult>(result.Result);
+        var todo = Assert.IsType<TodoItemDto>(okResult.Value);
+
+        Assert.Equal(2L, todo.Version);
+    }
 }
