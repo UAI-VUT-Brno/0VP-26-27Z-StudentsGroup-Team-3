@@ -231,6 +231,7 @@ The original course case studies (`case-study-a-dockerfile`, `case-study-b-tooli
 
 - [Project architecture](docs/architecture.md)
 - [Use of standard .NET abstractions](docs/dotnet-abstractions.md)
+- [Code audit](docs/code-audit.md)
 - [Multi-instance JSON storage](docs/multi-instance.md)
 - [Docker and Docker Compose](docs/docker.md)
 - [API performance](docs/api-performance.md)
