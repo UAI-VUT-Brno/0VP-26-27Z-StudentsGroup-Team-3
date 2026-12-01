@@ -334,4 +334,80 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         CreatedAtUtc = createdAtUtc,
         UpdatedAtUtc = createdAtUtc
     };
+
+    [Theory]
+    [InlineData("\"Title\": null, \"Version\": 1")]
+    [InlineData("\"Title\": \"   \", \"Version\": 1")]
+    [InlineData("\"Title\": \"Valid title\", \"Version\": 0")]
+    public async Task StoredItemViolatingInvariants_IsTreatedAsCorruptedStorage(string fields)
+    {
+        // Arrange - an entity that the API could never have created
+        var invalidJson = $$"""
+        [
+          {
+            "Id": "{{Guid.NewGuid()}}",
+            {{fields}},
+            "Priority": "Normal",
+            "IsCompleted": false,
+            "CreatedAtUtc": "2026-10-01T10:00:00+00:00",
+            "UpdatedAtUtc": "2026-10-01T10:00:00+00:00"
+          }
+        ]
+        """;
+        await File.WriteAllTextAsync(_tempFilePath, invalidJson);
+
+        var options = new JsonFileTodoOptions { FilePath = _tempFilePath, SeedSampleData = false };
+
+        // Act
+        var repository = new JsonFileTodoRepository(options, TimeProvider.System, NullLogger<JsonFileTodoRepository>.Instance);
+
+        // Assert - the file is preserved as a backup and the repository starts clean
+        Assert.Equal(0, await repository.CountAsync());
+
+        var backupPath = Assert.Single(Directory.GetFiles(_tempDirectory, "todos.json.corrupt-*.bak"));
+        Assert.Equal(invalidJson, await File.ReadAllTextAsync(backupPath));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Constructor_EmptyFilePath_ThrowsArgumentException(string filePath)
+    {
+        // Arrange
+        var options = new JsonFileTodoOptions { FilePath = filePath, SeedSampleData = false };
+
+        // Act & Assert
+        var exception = Assert.Throws<ArgumentException>(
+            () => new JsonFileTodoRepository(options, TimeProvider.System, NullLogger<JsonFileTodoRepository>.Instance));
+
+        Assert.Contains("TodoStorage:FilePath", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SeedSampleData_CreatesSameItemsAsInMemoryRepository()
+    {
+        // Arrange
+        var now = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+        var timeProvider = new FixedTimeProvider(now);
+        var options = new JsonFileTodoOptions { FilePath = _tempFilePath, SeedSampleData = true };
+
+        // Act
+        var jsonItems = await new JsonFileTodoRepository(options, timeProvider, NullLogger<JsonFileTodoRepository>.Instance)
+            .GetAllAsync();
+        var memoryItems = await new UAI.ZeroVP.Data.InMemory.InMemoryTodoRepository(
+                new UAI.ZeroVP.Data.InMemory.InMemoryTodoOptions { SeedSampleData = true },
+                timeProvider)
+            .GetAllAsync();
+
+        // Assert
+        Assert.Equal(4, jsonItems.Count);
+        Assert.Equal(
+            memoryItems.Select(item => (item.Title, item.Priority, item.IsCompleted, item.CreatedAtUtc)),
+            jsonItems.Select(item => (item.Title, item.Priority, item.IsCompleted, item.CreatedAtUtc)));
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
+    }
 }

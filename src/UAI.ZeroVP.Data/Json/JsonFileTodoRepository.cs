@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using UAI.ZeroVP.Data.Abstractions;
 using UAI.ZeroVP.Data.Entities;
-using UAI.ZeroVP.DTO;
 
 namespace UAI.ZeroVP.Data.Json;
 
@@ -21,6 +20,8 @@ public sealed class JsonFileTodoRepository : ITodoRepository
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
+        // Reject explicit null values for non-nullable properties such as Title.
+        RespectNullableAnnotations = true,
         Converters = { new JsonStringEnumConverter() }
     };
 
@@ -47,6 +48,14 @@ public sealed class JsonFileTodoRepository : ITodoRepository
         _logger = logger ?? NullLogger<JsonFileTodoRepository>.Instance;
 
         var opt = options ?? new JsonFileTodoOptions();
+
+        if (string.IsNullOrWhiteSpace(opt.FilePath))
+        {
+            throw new ArgumentException(
+                "The JSON storage file path (TodoStorage:FilePath) must not be empty.",
+                nameof(options));
+        }
+
         _filePath = opt.FilePath;
         _seedSampleData = opt.SeedSampleData;
 
@@ -171,6 +180,18 @@ public sealed class JsonFileTodoRepository : ITodoRepository
             {
                 throw new JsonException(
                     "JSON storage contains a null todo item.");
+            }
+
+            if (string.IsNullOrWhiteSpace(item.Title))
+            {
+                throw new JsonException(
+                    $"JSON storage contains todo item {item.Id} without a title.");
+            }
+
+            if (item.Version < 1)
+            {
+                throw new JsonException(
+                    $"JSON storage contains todo item {item.Id} with invalid version {item.Version}.");
             }
 
             if (!loaded.TryAdd(item.Id, item))
@@ -463,27 +484,9 @@ public sealed class JsonFileTodoRepository : ITodoRepository
 
     private void Seed()
     {
-        var now = _timeProvider.GetUtcNow();
-        AddSeedItem("Prepare sample API", "Three projects: DTO, Data, API.", TodoPriority.High, isCompleted: true, now.AddDays(-2));
-        AddSeedItem("Write Dockerfile", "Multi-stage build using SDK and runtime images.", TodoPriority.High, isCompleted: false, now.AddDays(-1));
-        AddSeedItem("Test docker compose", "Run the API in two replicas.", TodoPriority.Normal, isCompleted: false, now.AddHours(-3));
-        AddSeedItem("Clean up unused images", "docker image prune", TodoPriority.Low, isCompleted: false, now.AddMinutes(-30));
-    }
-
-    private void AddSeedItem(string title, string description, TodoPriority priority, bool isCompleted, DateTimeOffset createdAtUtc)
-    {
-        var item = new TodoItem
+        foreach (var item in TodoSampleData.Create(_timeProvider.GetUtcNow()))
         {
-            Id = Guid.NewGuid(),
-            Title = title,
-            Description = description,
-            Priority = priority,
-            IsCompleted = isCompleted,
-            CreatedAtUtc = createdAtUtc,
-            CompletedAtUtc = isCompleted ? createdAtUtc.AddHours(1) : null,
-            UpdatedAtUtc = createdAtUtc
-        };
-
-        _items[item.Id] = item;
+            _items[item.Id] = item;
+        }
     }
 }

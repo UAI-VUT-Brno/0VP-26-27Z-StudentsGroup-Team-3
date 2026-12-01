@@ -166,4 +166,64 @@ public class TodoMapperTests
 
         Assert.Equal("karel", entity.UserId);
     }
+
+    [Fact]
+    public void ToOccurrence_NormalizesTextAndSetsDueDate()
+    {
+        // Arrange
+        var now = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+        var dueAtUtc = now.AddDays(7);
+
+        var request = new CreateRecurringTodoRequest
+        {
+            Title = "  Weekly report  ",
+            Description = "   ",
+            UserId = "  karel  ",
+            Priority = TodoPriority.High,
+            FirstDueAtUtc = now,
+            RepeatCount = 1
+        };
+
+        // Act
+        var entity = request.ToOccurrence(now, dueAtUtc);
+
+        // Assert
+        Assert.NotEqual(Guid.Empty, entity.Id);
+        Assert.Equal("Weekly report", entity.Title);
+        Assert.Null(entity.Description);
+        Assert.Equal("karel", entity.UserId);
+        Assert.Equal(TodoPriority.High, entity.Priority);
+        Assert.False(entity.IsCompleted);
+        Assert.Null(entity.CompletedAtUtc);
+        Assert.Equal(now, entity.CreatedAtUtc);
+        Assert.Equal(now, entity.UpdatedAtUtc);
+        Assert.Equal(dueAtUtc, entity.DueAtUtc);
+        Assert.Equal(1L, entity.Version);
+    }
+
+    [Fact]
+    public void SetCompletionState_CompletingCompletedTodo_KeepsCompletedAtUtc()
+    {
+        // Arrange
+        var completedAtUtc = new DateTimeOffset(2026, 10, 6, 12, 0, 0, TimeSpan.Zero);
+        var now = completedAtUtc.AddHours(1);
+
+        var entity = new UAI.ZeroVP.Data.Entities.TodoItem
+        {
+            Id = Guid.NewGuid(),
+            Title = "Done task",
+            Priority = TodoPriority.Normal,
+            IsCompleted = true,
+            CreatedAtUtc = completedAtUtc.AddHours(-1),
+            UpdatedAtUtc = completedAtUtc,
+            CompletedAtUtc = completedAtUtc
+        };
+
+        // Act
+        entity.SetCompletionState(true, now);
+
+        // Assert
+        Assert.True(entity.IsCompleted);
+        Assert.Equal(completedAtUtc, entity.CompletedAtUtc);
+    }
 }

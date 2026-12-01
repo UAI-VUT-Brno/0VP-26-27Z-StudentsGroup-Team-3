@@ -133,10 +133,10 @@ public sealed class TodosController : ControllerBase
             entity,
             cancellationToken);
 
+        // Log only the identifier: titles are user content and do not belong in log files.
         _logger.LogInformation(
-            "Created todo item {TodoId} ({Title}).",
-            created.Id,
-            created.Title);
+            "Created todo item {TodoId}.",
+            created.Id);
 
         return CreatedAtRoute(
             nameof(GetById),
@@ -184,21 +184,9 @@ public sealed class TodosController : ControllerBase
 
         for (var i = 0; i <= request.RepeatCount; i++)
         {
-            occurrences.Add(new TodoItem
-            {
-                Id = Guid.NewGuid(),
-                Title = request.Title.Trim(),
-                Description = string.IsNullOrWhiteSpace(request.Description)
-                    ? null
-                    : request.Description.Trim(),
-                UserId = TodoMapper.NormalizeUserId(request.UserId),
-                Priority = request.Priority,
-                IsCompleted = false,
-                CreatedAtUtc = nowUtc,
-                DueAtUtc = firstDueAtUtc.AddDays(i * 7),
-                CompletedAtUtc = null,
-                UpdatedAtUtc = nowUtc
-            });
+            occurrences.Add(request.ToOccurrence(
+                nowUtc,
+                firstDueAtUtc.AddDays(i * 7)));
         }
 
         var created = await _repository.AddRangeAsync(
@@ -332,6 +320,14 @@ public sealed class TodosController : ControllerBase
         if (entity is null)
         {
             return NotFoundTodo(id);
+        }
+
+        // Completing an already completed todo changes nothing. Skipping the update
+        // keeps its version, so other clients holding that version do not get a
+        // spurious 409 Conflict on their next update.
+        if (entity.IsCompleted)
+        {
+            return Ok(entity.ToDto());
         }
 
         entity.SetCompletionState(

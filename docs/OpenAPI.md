@@ -222,6 +222,7 @@ Updates via `PUT /api/todos/{id}` require optimistic concurrency control to prev
 - A successful update increments the stored `version` by `1`.
 - If the supplied `version` does not match the currently stored version, the update is rejected with `409 Conflict`, leaving stored data unchanged.
 - Existing clients performing `PUT` requests must be updated to retrieve and send the current `version`.
+- `POST /api/todos/{id}/complete` does not require a `version`. Completing a todo increments its `version`; completing an already completed todo returns `200 OK` with the unchanged todo and keeps its `version`.
 
 ## Request Validation and Error Handling
 

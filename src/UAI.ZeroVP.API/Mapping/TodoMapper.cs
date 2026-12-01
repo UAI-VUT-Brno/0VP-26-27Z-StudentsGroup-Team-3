@@ -31,12 +31,33 @@ public static class TodoMapper
     {
         Id = Guid.NewGuid(),
         Title = request.Title.Trim(),
-        Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
+        Description = NormalizeOptionalText(request.Description),
         UserId = NormalizeUserId(request.UserId),
         Priority = request.Priority,
         IsCompleted = false,
         CreatedAtUtc = nowUtc,
         DueAtUtc = null,
+        CompletedAtUtc = null,
+        UpdatedAtUtc = nowUtc
+    };
+
+    /// <summary>Creates one occurrence of a weekly recurring todo.</summary>
+    /// <param name="request">Data from the request body.</param>
+    /// <param name="nowUtc">Current timestamp passed externally to ensure testability.</param>
+    /// <param name="dueAtUtc">Due date of this occurrence.</param>
+    public static TodoItem ToOccurrence(
+        this CreateRecurringTodoRequest request,
+        DateTimeOffset nowUtc,
+        DateTimeOffset dueAtUtc) => new()
+    {
+        Id = Guid.NewGuid(),
+        Title = request.Title.Trim(),
+        Description = NormalizeOptionalText(request.Description),
+        UserId = NormalizeUserId(request.UserId),
+        Priority = request.Priority,
+        IsCompleted = false,
+        CreatedAtUtc = nowUtc,
+        DueAtUtc = dueAtUtc,
         CompletedAtUtc = null,
         UpdatedAtUtc = nowUtc
     };
@@ -48,7 +69,7 @@ public static class TodoMapper
     public static void ApplyTo(this UpdateTodoItemRequest request, TodoItem entity, DateTimeOffset nowUtc)
     {
         entity.Title = request.Title.Trim();
-        entity.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
+        entity.Description = NormalizeOptionalText(request.Description);
         entity.UserId = NormalizeUserId(request.UserId);
         entity.Priority = request.Priority;
         entity.SetCompletionState(request.IsCompleted, nowUtc);
@@ -76,5 +97,11 @@ public static class TodoMapper
     /// an empty or whitespace-only value to <c>null</c> (no user assigned).
     /// </summary>
     public static string? NormalizeUserId(string? userId) =>
-        string.IsNullOrWhiteSpace(userId) ? null : userId.Trim();
+        NormalizeOptionalText(userId);
+
+    /// <summary>
+    /// Trims optional text and converts an empty or whitespace-only value to <c>null</c>.
+    /// </summary>
+    private static string? NormalizeOptionalText(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
