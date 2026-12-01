@@ -269,7 +269,7 @@ The default application configuration uses `data/todos.json`.
 
 The repository combines two synchronization mechanisms:
 
-- A static process-local lock named `FileLock`.
+- A static process-local `System.Threading.Lock` named `FileLock`.
 - An exclusive cross-process file lock associated with the JSON path.
 
 The cross-process lock is acquired using a `FileStream` opened
@@ -328,10 +328,18 @@ details and verification procedures.
 ### In-Memory Repository
 
 `InMemoryTodoRepository` stores items in a
-`ConcurrentDictionary<Guid, TodoItem>`.
+`Dictionary<Guid, TodoItem>`.
 
-A process-local lock protects coordinated repository operations,
-including atomic batch insertion and version-checked updates.
+A process-local `System.Threading.Lock` protects every repository
+operation, including atomic batch insertion and version-checked updates,
+so a concurrent collection is not needed.
+
+Both repositories apply the same list filters and ordering
+(`TodoItemListOrderComparer`: higher priority first, then older items first)
+through shared code in the Data layer.
+
+See [Use of standard .NET abstractions](dotnet-abstractions.md) for the
+reasoning behind these choices.
 
 The repository returns cloned entities to avoid exposing its
 internal stored objects directly to callers.

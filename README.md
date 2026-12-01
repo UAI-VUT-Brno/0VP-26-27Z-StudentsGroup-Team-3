@@ -230,6 +230,7 @@ The original course case studies (`case-study-a-dockerfile`, `case-study-b-tooli
 ## Further documentation
 
 - [Project architecture](docs/architecture.md)
+- [Use of standard .NET abstractions](docs/dotnet-abstractions.md)
 - [Multi-instance JSON storage](docs/multi-instance.md)
 - [Docker and Docker Compose](docs/docker.md)
 - [API performance](docs/api-performance.md)
