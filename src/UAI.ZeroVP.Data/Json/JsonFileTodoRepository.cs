@@ -1,5 +1,4 @@
-﻿using System.Collections.Concurrent;
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -12,6 +11,11 @@ namespace UAI.ZeroVP.Data.Json;
 /// <summary>
 /// Persistent file-based repository that serializes tasks into a JSON file.
 /// </summary>
+/// <remarks>
+/// Every operation runs inside the process-wide <see cref="Lock"/> and an exclusive
+/// cross-process file lock, so the in-memory snapshot in a plain
+/// <see cref="Dictionary{TKey,TValue}"/> is never accessed concurrently.
+/// </remarks>
 public sealed class JsonFileTodoRepository : ITodoRepository
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -20,9 +24,9 @@ public sealed class JsonFileTodoRepository : ITodoRepository
         Converters = { new JsonStringEnumConverter() }
     };
 
-    private static readonly object FileLock = new();
+    private static readonly Lock FileLock = new();
 
-    private readonly ConcurrentDictionary<Guid, TodoItem> _items = new();
+    private readonly Dictionary<Guid, TodoItem> _items = new();
     private readonly string _filePath;
     private readonly bool _seedSampleData;
     private readonly TimeProvider _timeProvider;
@@ -232,52 +236,53 @@ public sealed class JsonFileTodoRepository : ITodoRepository
         }
     }
 
+    /// <summary>
+    /// Writes the current state to the JSON file through a temporary file.
+    /// Must be called while holding both storage locks.
+    /// </summary>
     private void PersistToFile()
     {
-        lock (FileLock)
+        var directory = Path.GetDirectoryName(_filePath);
+
+        if (!string.IsNullOrEmpty(directory))
         {
-            var directory = Path.GetDirectoryName(_filePath);
+            Directory.CreateDirectory(directory);
+        }
 
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
+        var itemsList = _items.Values
+            .Select(item => item.Clone())
+            .ToList();
 
-            var itemsList = _items.Values
-                .Select(item => item.Clone())
-                .ToList();
+        var json = JsonSerializer.Serialize(
+            itemsList,
+            JsonOptions);
 
-            var json = JsonSerializer.Serialize(
-                itemsList,
-                JsonOptions);
+        var tempFilePath = _filePath + "." +
+            Guid.NewGuid().ToString("N") + ".tmp";
 
-            var tempFilePath = _filePath + "." +
-                Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(tempFilePath, json);
 
+            File.Move(
+                tempFilePath,
+                _filePath,
+                overwrite: true);
+        }
+        finally
+        {
+            // Remove an unfinished temporary file if persistence fails.
             try
             {
-                File.WriteAllText(tempFilePath, json);
-
-                File.Move(
-                    tempFilePath,
-                    _filePath,
-                    overwrite: true);
+                File.Delete(tempFilePath);
             }
-            finally
+            catch (Exception ex) when (
+                ex is IOException or UnauthorizedAccessException)
             {
-                // Remove an unfinished temporary file if persistence fails.
-                try
-                {
-                    File.Delete(tempFilePath);
-                }
-                catch (Exception ex) when (
-                    ex is IOException or UnauthorizedAccessException)
-                {
-                    _logger.LogWarning(
-                        ex,
-                        "Could not delete temporary JSON file '{FilePath}'.",
-                        tempFilePath);
-                }
+                _logger.LogWarning(
+                    ex,
+                    "Could not delete temporary JSON file '{FilePath}'.",
+                    tempFilePath);
             }
         }
     }
@@ -296,10 +301,7 @@ public sealed class JsonFileTodoRepository : ITodoRepository
             ReloadFromFile();
 
             IReadOnlyList<TodoItem> result = _items.Values
-                .Where(item => isCompleted is null || item.IsCompleted == isCompleted)
-                .Where(item => userId is null || item.UserId == userId)
-                .OrderByDescending(item => item.Priority)
-                .ThenBy(item => item.CreatedAtUtc)
+                .ApplyListQuery(isCompleted, userId)
                 .Select(item => item.Clone())
                 .ToList();
 
@@ -436,7 +438,7 @@ public sealed class JsonFileTodoRepository : ITodoRepository
     {
         var deleted = ExecuteWrite(() =>
         {
-            var removed = _items.TryRemove(id, out _);
+            var removed = _items.Remove(id);
 
             return (Result: removed, Changed: removed);
         }, cancellationToken);

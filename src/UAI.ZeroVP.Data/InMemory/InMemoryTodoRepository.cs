@@ -1,5 +1,4 @@
-﻿using System.Collections.Concurrent;
-using UAI.ZeroVP.Data.Abstractions;
+﻿using UAI.ZeroVP.Data.Abstractions;
 using UAI.ZeroVP.Data.Entities;
 using UAI.ZeroVP.DTO;
 
@@ -13,14 +12,15 @@ namespace UAI.ZeroVP.Data.InMemory;
 /// and each container replica maintains its own isolated, independent dataset.
 /// </para>
 /// <para>
-/// <see cref="ConcurrentDictionary{TKey,TValue}"/> ensures thread-safe concurrent access,
-/// as the web server handles multiple incoming requests across parallel threads.
+/// The web server handles requests on parallel threads. Every access to the dictionary
+/// runs inside a single <see cref="Lock"/>, which also makes batch inserts and
+/// version-checked updates atomic, so a plain <see cref="Dictionary{TKey,TValue}"/> is sufficient.
 /// </para>
 /// </summary>
 public sealed class InMemoryTodoRepository : ITodoRepository
 {
-    private readonly ConcurrentDictionary<Guid, TodoItem> _items = new();
-    private readonly object _writeLock = new();
+    private readonly Dictionary<Guid, TodoItem> _items = new();
+    private readonly Lock _writeLock = new();
     private readonly TimeProvider _timeProvider;
 
     /// <summary>
@@ -50,10 +50,7 @@ public sealed class InMemoryTodoRepository : ITodoRepository
         lock (_writeLock)
         {
             IReadOnlyList<TodoItem> result = _items.Values
-                .Where(item => isCompleted is null || item.IsCompleted == isCompleted)
-                .Where(item => userId is null || item.UserId == userId)
-                .OrderByDescending(item => item.Priority)
-                .ThenBy(item => item.CreatedAtUtc)
+                .ApplyListQuery(isCompleted, userId)
                 .Select(item => item.Clone())
                 .ToList();
 
@@ -148,7 +145,7 @@ public sealed class InMemoryTodoRepository : ITodoRepository
             {
                 foreach (var id in addedIds)
                 {
-                    _items.TryRemove(id, out _);
+                    _items.Remove(id);
                 }
 
                 throw;
@@ -200,7 +197,7 @@ public sealed class InMemoryTodoRepository : ITodoRepository
 
         lock (_writeLock)
         {
-            return Task.FromResult(_items.TryRemove(id, out _));
+            return Task.FromResult(_items.Remove(id));
         }
     }
 
