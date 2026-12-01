@@ -1,0 +1,838 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "UAI.ZeroVP – ToDo API",
+    "description": "Sample ToDo API for Docker learning purposes. Supports persistent JSON storage, shared access across multiple API instances, and optimistic concurrency.",
+    "version": "v1"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5258/"
+    }
+  ],
+  "paths": {
+    "/api/info": {
+      "get": {
+        "tags": [
+          "Info"
+        ],
+        "summary": "Returns information about the running API instance.",
+        "description": "Provides diagnostic information including the unique instance\r\nidentifier, machine name, environment, assembly version,\r\ncurrent UTC time, process uptime, and stored todo count.\r\nThe instance identifier can be used to distinguish API replicas.",
+        "responses": {
+          "200": {
+            "description": "Instance description including the count of stored todos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceInfoDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/todos": {
+      "get": {
+        "tags": [
+          "Todos"
+        ],
+        "summary": "Returns a list of todos, optionally filtered by completion status and user.",
+        "description": "Both filters are optional and can be combined.\r\nUser identifiers are matched exactly and are case-sensitive.\r\nAn empty or whitespace-only user identifier is ignored.",
+        "parameters": [
+          {
+            "name": "isCompleted",
+            "in": "query",
+            "description": "Optional completion status filter; omit for all items.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "description": "Optional user identifier (\"My Tasks\"); omit for todos of all users.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of todos sorted by priority and creation date.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TodoItemDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameter value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Todos"
+        ],
+        "summary": "Creates a new todo item.",
+        "description": "Creates an independent todo item with a unique ID and an initial\r\nversion of 1. The item starts incomplete.\r\nThe Location header identifies the newly created resource.",
+        "requestBody": {
+          "description": "Cancellation token.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTodoItemRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTodoItemRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTodoItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Todo created successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodoItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported request media type.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/todos/{id}": {
+      "get": {
+        "tags": [
+          "Todos"
+        ],
+        "summary": "Returns a single todo item by ID.",
+        "description": "Retrieves the current state and version of an existing todo item.\r\nUse the returned version when submitting a full update.",
+        "operationId": "GetById",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Unique identifier of the todo item.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The requested todo item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodoItemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Todo item was not found or the ID is malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Todos"
+        ],
+        "summary": "Updates an existing todo item using optimistic concurrency control.",
+        "description": "Performs a full update of the todo item.\r\nThe client must supply the current version obtained from the API.\r\nA successful update increments the version by one.\r\nA stale version results in a conflict without modifying stored data.\r\nOmitted optional properties are overwritten with their default values.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Unique identifier of the todo item.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancellation token.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTodoItemRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTodoItemRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTodoItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated todo item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodoItemDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Todo item was not found or the ID is malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The supplied todo version is outdated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported request media type.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Todos"
+        ],
+        "summary": "Deletes a todo item.",
+        "description": "Permanently removes the specified todo item from storage.\r\nNo request body or version parameter is required.\r\nA successful deletion returns no response body.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Unique identifier of the todo item.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Todo item deleted successfully.",
+            "content": {
+              "application/json": { }
+            }
+          },
+          "404": {
+            "description": "Todo item was not found or the ID is malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/todos/repeat": {
+      "post": {
+        "tags": [
+          "Todos"
+        ],
+        "summary": "Creates a weekly sequence of independent todo items.",
+        "description": "Creates the first occurrence and RepeatCount additional\r\noccurrences, each exactly seven days apart.\r\nThe total number of created items is RepeatCount + 1.\r\nEvery occurrence has a unique ID, an initial version of 1,\r\nand its own UTC due date.\r\nAll occurrences are created atomically and can be managed independently.",
+        "requestBody": {
+          "description": "Cancellation token.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRecurringTodoRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRecurringTodoRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRecurringTodoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "All weekly occurrences created successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TodoItemDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported request media type.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/todos/{id}/complete": {
+      "post": {
+        "tags": [
+          "Todos"
+        ],
+        "summary": "Marks a todo item as completed using optimistic concurrency control.",
+        "description": "Sets the completion state and maintains the completion timestamp.\r\nNo request body or client-supplied version is required.\r\nThe operation uses the current stored version and returns a conflict\r\nif another operation modifies the item before the update completes.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Unique identifier of the todo item.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Todo item with updated completion state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodoItemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Todo item was not found or the ID is malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The todo was modified by another operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Checks API availability.",
+        "description": "Returns the current health status of the API instance.",
+        "responses": {
+          "200": {
+            "description": "The API is healthy or degraded.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The API is unhealthy.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CreateRecurringTodoRequest": {
+        "required": [
+          "title",
+          "firstDueAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string",
+            "description": "Required todo title, 1–200 characters."
+          },
+          "description": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional description, maximum 1000 characters."
+          },
+          "userId": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional user identifier, maximum 100 characters.\r\nApplied to every created occurrence. Not an authentication credential."
+          },
+          "priority": {
+            "description": "Todo priority (Low, Normal or High). Defaults to Normal.",
+            "$ref": "#/components/schemas/TodoPriority"
+          },
+          "firstDueAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Required UTC due date of the first occurrence.\r\nThe timezone offset must be zero.",
+            "format": "date-time"
+          },
+          "repeatCount": {
+            "maximum": 52,
+            "minimum": 1,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Required number of additional weekly occurrences (1–52).\r\nThe total number of created items is this value plus one.",
+            "format": "int32"
+          }
+        },
+        "description": "Request for creating a weekly sequence of independent todo items.\r\nThe total number of items is RepeatCount + 1."
+      },
+      "CreateTodoItemRequest": {
+        "required": [
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string",
+            "description": "Required todo title, 1–200 characters."
+          },
+          "description": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional description, maximum 1000 characters."
+          },
+          "userId": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional user identifier, maximum 100 characters. Not an authentication credential."
+          },
+          "priority": {
+            "description": "Todo priority (Low, Normal or High). Defaults to Normal.",
+            "$ref": "#/components/schemas/TodoPriority"
+          }
+        },
+        "description": "Request for creating a new independent todo item."
+      },
+      "InstanceInfoDto": {
+        "required": [
+          "machineName",
+          "environment",
+          "version",
+          "utcNow",
+          "uptime",
+          "todoCount"
+        ],
+        "type": "object",
+        "properties": {
+          "machineName": {
+            "type": "string",
+            "description": "Machine name – inside a container, this matches its hostname (short container ID)."
+          },
+          "environment": {
+            "type": "string",
+            "description": "ASP.NET Core environment name (Development / Production / ...)."
+          },
+          "version": {
+            "type": "string",
+            "description": "Assembly version of the API."
+          },
+          "utcNow": {
+            "type": "string",
+            "description": "Current instance timestamp in UTC.",
+            "format": "date-time"
+          },
+          "uptime": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": "string",
+            "description": "Process uptime. Resets when the API process restarts."
+          },
+          "todoCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of todo items in the configured repository.",
+            "format": "int32"
+          },
+          "instanceId": {
+            "type": "string",
+            "description": "Unique identifier of the running API instance."
+          }
+        },
+        "description": "Diagnostic information about the running API instance.\r\nIdentifies individual replicas and reports the current todo count\r\nfrom the configured repository."
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TodoItemDto": {
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique identifier of the todo item.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "Short title of the todo item."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional detailed description."
+          },
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional identifier of the user the todo item belongs to."
+          },
+          "priority": {
+            "description": "Priority of the todo item.",
+            "$ref": "#/components/schemas/TodoPriority"
+          },
+          "isCompleted": {
+            "type": "boolean",
+            "description": "Indicates whether the todo item is completed."
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "description": "Creation timestamp (UTC).",
+            "format": "date-time"
+          },
+          "dueAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional due date and time (UTC), or null if no due date is set.",
+            "format": "date-time"
+          },
+          "completedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Completion timestamp (UTC), or `null` if the item is not completed.",
+            "format": "date-time"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Current version of the todo item for optimistic concurrency control.",
+            "format": "int64"
+          }
+        },
+        "description": "Todo item as returned by the API to the client.\r\nIntentionally excludes internal entity fields (e.g., `UpdatedAtUtc`) –\r\nwhich is the primary reason the DTO exists as a separate layer."
+      },
+      "TodoPriority": {
+        "enum": [
+          "Low",
+          "Normal",
+          "High"
+        ],
+        "description": "Todo item priority. Shared enum used by both the API contract and the data layer."
+      },
+      "UpdateTodoItemRequest": {
+        "required": [
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string",
+            "description": "Required todo title, 1–200 characters."
+          },
+          "description": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional description, maximum of 1000 characters."
+          },
+          "userId": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional user identifier, maximum 100 characters. Omit to remove the assignment."
+          },
+          "priority": {
+            "description": "Todo priority (Low, Normal or High). Defaults to Normal.",
+            "$ref": "#/components/schemas/TodoPriority"
+          },
+          "isCompleted": {
+            "type": "boolean",
+            "description": "Indicates whether the todo item is completed."
+          },
+          "version": {
+            "maximum": 9223372036854776000,
+            "minimum": 1,
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Required current version of the todo item, at least 1.\r\nMust match the stored version to prevent concurrent overwrites.",
+            "format": "int64"
+          }
+        },
+        "description": "Input for a full update of a todo item (HTTP PUT /api/todos/{id}).\r\nThis is a full update – omitted properties will be overwritten with default values."
+      },
+      "ValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Info"
+    },
+    {
+      "name": "Todos"
+    }
+  ]
+}

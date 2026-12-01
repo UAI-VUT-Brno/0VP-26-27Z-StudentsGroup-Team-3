@@ -26,4 +26,10 @@
     <ProjectReference Include="..\..\src\UAI.ZeroVP.DTO\UAI.ZeroVP.DTO.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="../../docs/openapi.json"
+          Link="openapi.json"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
