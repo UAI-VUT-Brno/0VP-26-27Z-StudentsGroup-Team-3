@@ -1,0 +1,34 @@
+Test run for C:\Users\notebook\Desktop\Projekt1\0VP-26-27Z-StudentsGroup-Team-3\tests\UAI.ZeroVP.Tests\bin\Release\net10.0\UAI.ZeroVP.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:01.63]     UAI.ZeroVP.Tests.Integration.PriorityTodoApiTests.GetAll_InvalidPriority_ReturnsValidationProblemDetails(priority: "5") [FAIL]
+  Failed UAI.ZeroVP.Tests.Integration.PriorityTodoApiTests.GetAll_InvalidPriority_ReturnsValidationProblemDetails(priority: "5") [986 ms]
+  Error Message:
+   Assert.Equal() Failure: Strings differ
+                       ↓ (pos 12)
+Expected: "application/problem+json"
+Actual:   "application/json"
+                       ↑ (pos 12)
+  Stack Trace:
+     at UAI.ZeroVP.Tests.Integration.PriorityTodoApiTests.GetAll_InvalidPriority_ReturnsValidationProblemDetails(String priority) in C:\Users\notebook\Desktop\Projekt1\0VP-26-27Z-StudentsGroup-Team-3\tests\UAI.ZeroVP.Tests\Integration\PriorityTodoApiTests.cs:line 177
+--- End of stack trace from previous location ---
+[xUnit.net 00:00:01.75]     UAI.ZeroVP.Tests.Integration.PriorityTodoApiTests.GetAll_InvalidPriority_ReturnsValidationProblemDetails(priority: "Urgent") [FAIL]
+  Failed UAI.ZeroVP.Tests.Integration.PriorityTodoApiTests.GetAll_InvalidPriority_ReturnsValidationProblemDetails(priority: "Urgent") [118 ms]
+  Error Message:
+   Assert.Equal() Failure: Strings differ
+                       ↓ (pos 12)
+Expected: "application/problem+json"
+Actual:   "application/json"
+                       ↑ (pos 12)
+  Stack Trace:
+     at UAI.ZeroVP.Tests.Integration.PriorityTodoApiTests.GetAll_InvalidPriority_ReturnsValidationProblemDetails(String priority) in C:\Users\notebook\Desktop\Projekt1\0VP-26-27Z-StudentsGroup-Team-3\tests\UAI.ZeroVP.Tests\Integration\PriorityTodoApiTests.cs:line 177
+--- End of stack trace from previous location ---
+[xUnit.net 00:00:01.86]     UAI.ZeroVP.Tests.Integration.OpenApiContractTests.GeneratedOpenApi_MatchesCommittedSpecification [FAIL]
+  Failed UAI.ZeroVP.Tests.Integration.OpenApiContractTests.GeneratedOpenApi_MatchesCommittedSpecification [1 s]
+  Error Message:
+   The generated OpenAPI specification differs from docs/openapi.json. Regenerate the committed specification after changing the API contract.
+  Stack Trace:
+     at UAI.ZeroVP.Tests.Integration.OpenApiContractTests.GeneratedOpenApi_MatchesCommittedSpecification() in C:\Users\notebook\Desktop\Projekt1\0VP-26-27Z-StudentsGroup-Team-3\tests\UAI.ZeroVP.Tests\Integration\OpenApiContractTests.cs:line 52
+--- End of stack trace from previous location ---
+Results File: C:\Users\notebook\Desktop\Projekt1\0VP-26-27Z-StudentsGroup-Team-3\.issue-to-pr\81\qa\run-1.trx
+
+Failed!  - Failed:     3, Passed:   165, Skipped:     0, Total:   168, Duration: 4 s - UAI.ZeroVP.Tests.dll (net10.0)

@@ -32,5 +32,6 @@ mcp-dev-todos.json.lock
 # /review-pr run outputs
 .review-pr/
 
-# Keep raw benchmark logs
+# Keep raw benchmark and demo evaluation logs
 !docs/benchmark/evidence/**/*.log
+!docs/issue-to-pr/evidence/**/*.log
