@@ -248,7 +248,7 @@ Lokální spuštění, kontrakty nástrojů a omezení popisuje [dokumentace MCP
 
 Skill `/issue-to-pr` pro Claude Code autonomně implementuje GitHub issue a vytvoří ověřený pull request. Podrobnosti popisuje [dokumentace skillu](.claude/skills/issue-to-pr/README.md).
 
-Návrh workflow a jeho srovnání s GitHub Copilotem popisuje [technická zpráva s benchmarkem](docs/issue-to-pr-report.md) (v angličtině).
+Návrh workflow, jeho vyhodnocení na ukázkových issues včetně C# revieweru a srovnání s GitHub Copilotem popisuje [technická zpráva](docs/issue-to-pr.md) (v angličtině).
 
 Skill `/review-pr` pro Claude Code zkontroluje pull request podle pravidel repozitáře a přidá k němu jeden komentář se zjištěními ke kvalitě kódu, vrstvám, testům a dokumentaci. Pouze komentuje, nikdy neschvaluje ani nemerguje. Podrobnosti popisuje [dokumentace revieweru](.claude/skills/review-pr/README.md) (v angličtině).
 

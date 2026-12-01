@@ -247,7 +247,7 @@ For local setup, tool contracts, and limitations, see [MCP documentation](docs/m
 
 The `/issue-to-pr` Claude Code skill implements a GitHub issue autonomously and opens a verified pull request. See [the skill documentation](.claude/skills/issue-to-pr/README.md).
 
-The design of the workflow and its benchmark against GitHub Copilot are described in the [technical and benchmark report](docs/issue-to-pr-report.md).
+The design of the workflow, its evaluation on demo issues including the C# reviewer, and its benchmark against GitHub Copilot are described in the [technical report](docs/issue-to-pr.md).
 
 The `/review-pr` Claude Code skill reviews a pull request against the repository rules and posts one comment with findings on code quality, layering, tests and documentation. It only comments and never approves or merges. See [the reviewer documentation](.claude/skills/review-pr/README.md).
 
