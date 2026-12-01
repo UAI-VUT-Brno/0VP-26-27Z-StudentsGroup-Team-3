@@ -87,7 +87,7 @@ The implementer is deliberately not allowed to build or test. If it could, it wo
 Generic instructions such as "write clean code" do not tell an agent where code belongs in this repository. `SOUL.md` in the repository root therefore describes the project concretely and points to real files:
 
 - **Sections 1–2:** identity of the agents, their principles and the precedence of rules.
-- **Section 3 (architecture):** project dependencies, a table of where each kind of change belongs (with an existing example for each), the rule that both `ITodoRepository` implementations must change together, and documented exceptions such as `TodosController.Repeat()`.
+- **Section 3 (architecture):** project dependencies, a table of where each kind of change belongs (with an existing example for each), the rule that both `ITodoRepository` implementations must change together, and documented exceptions such as `TodosController.Repeat()` at the time (removed in OVP-T3-32).
 - **Section 4 (domain):** optimistic concurrency, including a table of which operations take a client-supplied `version`, ProblemDetails helpers, validation limits and which documentation to update for each kind of contract change.
 - **Sections 5–6 (coding and tests):** `.editorconfig` rules (UTF-8 with BOM for C#), C# conventions, test locations and naming, and the verification commands.
 - **Section 7 (git):** branch names, Conventional Commits with the task ID as scope and the pull request template.

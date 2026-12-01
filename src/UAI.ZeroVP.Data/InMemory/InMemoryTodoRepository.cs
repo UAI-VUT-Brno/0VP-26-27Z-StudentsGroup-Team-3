@@ -1,6 +1,5 @@
 ﻿using UAI.ZeroVP.Data.Abstractions;
 using UAI.ZeroVP.Data.Entities;
-using UAI.ZeroVP.DTO;
 
 namespace UAI.ZeroVP.Data.InMemory;
 
@@ -217,28 +216,9 @@ public sealed class InMemoryTodoRepository : ITodoRepository
     /// <summary>Seeds sample todo items so the API does not return an empty collection on startup.</summary>
     private void Seed()
     {
-        var now = _timeProvider.GetUtcNow();
-
-        AddSeedItem("Prepare sample API", "Three projects: DTO, Data, API.", TodoPriority.High, isCompleted: true, now.AddDays(-2));
-        AddSeedItem("Write Dockerfile", "Multi-stage build using SDK and runtime images.", TodoPriority.High, isCompleted: false, now.AddDays(-1));
-        AddSeedItem("Test docker compose", "Run the API in two replicas.", TodoPriority.Normal, isCompleted: false, now.AddHours(-3));
-        AddSeedItem("Clean up unused images", "docker image prune", TodoPriority.Low, isCompleted: false, now.AddMinutes(-30));
-    }
-
-    private void AddSeedItem(string title, string description, TodoPriority priority, bool isCompleted, DateTimeOffset createdAtUtc)
-    {
-        var item = new TodoItem
+        foreach (var item in TodoSampleData.Create(_timeProvider.GetUtcNow()))
         {
-            Id = Guid.NewGuid(),
-            Title = title,
-            Description = description,
-            Priority = priority,
-            IsCompleted = isCompleted,
-            CreatedAtUtc = createdAtUtc,
-            CompletedAtUtc = isCompleted ? createdAtUtc.AddHours(1) : null,
-            UpdatedAtUtc = createdAtUtc
-        };
-
-        _items[item.Id] = item;
+            _items[item.Id] = item;
+        }
     }
 }
