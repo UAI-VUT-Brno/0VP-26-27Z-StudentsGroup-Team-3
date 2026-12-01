@@ -15,7 +15,7 @@ namespace UAI.ZeroVP.API.Mcp;
 [McpServerToolType]
 public sealed class TodoTools
 {
-    /// <summary>Lists todos using optional completion and user filters.</summary>
+    /// <summary>Lists todos using optional completion, user and priority filters.</summary>
     [McpServerTool(
         Name = "list_todos",
         ReadOnly = true,
@@ -23,7 +23,7 @@ public sealed class TodoTools
         UseStructuredContent = true)]
     [Description(
         "Returns all matching todos in a todos array. " +
-        "Both filters must match when supplied together. " +
+        "All supplied filters must match. " +
         "No matches return an empty array.")]
     public static async Task<TodoListResult> ListTodos(
         [FromServices] ITodoRepository repository,
@@ -33,6 +33,10 @@ public sealed class TodoTools
             "Optional user ID; trimmed, exact and case-sensitive. " +
             "Omit for all users. Empty or whitespace-only values are invalid.")]
         string? userId = null,
+        [Description(
+            "Optional priority: Low, Normal or High (case-insensitive). " +
+            "Omit or use null for all priorities. Other values are invalid.")]
+        string? priority = null,
         CancellationToken cancellationToken = default)
     {
         if (userId is not null && string.IsNullOrWhiteSpace(userId))
@@ -41,13 +45,29 @@ public sealed class TodoTools
                 "INVALID_ARGUMENT: userId must not be empty or whitespace.");
         }
 
+        TodoPriority? priorityFilter = null;
+
+        if (priority is not null)
+        {
+            if (!TryParsePriority(priority, out var parsedPriority))
+            {
+                throw new McpException(
+                    "INVALID_ARGUMENT: priority must be Low, Normal or High.");
+            }
+
+            priorityFilter = parsedPriority;
+        }
+
         var items = await repository.GetAllAsync(
             isCompleted,
             TodoMapper.NormalizeUserId(userId),
             cancellationToken);
 
         return new TodoListResult(
-            items.Select(item => item.ToDto()).ToArray());
+            items
+                .Where(item => priorityFilter is null || item.Priority == priorityFilter)
+                .Select(item => item.ToDto())
+                .ToArray());
     }
 
     /// <summary>Retrieves one todo by its GUID identifier.</summary>
@@ -80,6 +100,26 @@ public sealed class TodoTools
         }
 
         return new TodoDetailResult(item.ToDto());
+    }
+
+    /// <summary>
+    /// Matches a trimmed priority name case-insensitively against the
+    /// <see cref="TodoPriority"/> names. Numeric and combined values are rejected.
+    /// </summary>
+    private static bool TryParsePriority(string value, out TodoPriority priority)
+    {
+        var trimmed = value.Trim();
+        var name = Enum.GetNames<TodoPriority>()
+            .FirstOrDefault(n => string.Equals(n, trimmed, StringComparison.OrdinalIgnoreCase));
+
+        if (name is null)
+        {
+            priority = default;
+            return false;
+        }
+
+        priority = Enum.Parse<TodoPriority>(name);
+        return true;
     }
 }
 
