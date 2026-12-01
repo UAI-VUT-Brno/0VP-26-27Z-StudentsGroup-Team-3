@@ -672,7 +672,7 @@ Further documentation:
 
 - [Issue-to-PR workflow](../.claude/skills/issue-to-pr/README.md)
 - [Pull request reviewer](../.claude/skills/review-pr/README.md)
-- [Technical and benchmark report](issue-to-pr-report.md)
+- [Technical report with demo evaluation and benchmark](issue-to-pr.md)
 
 ## 12. Automated Testing
 
@@ -824,7 +824,7 @@ additional security and operational considerations.
 - [HTTP load testing](api-load-testing.md)
 - [MCP documentation entry point](../README.md#mcp)
 - [Security](security.md)
-- [Issue-to-PR technical report](issue-to-pr-report.md)
+- [Issue-to-PR technical report](issue-to-pr.md)
 - [Agent and repository rules](../SOUL.md)
 
 ## 16. Documentation Verification (T3-29)
