@@ -7,9 +7,10 @@ namespace UAI.ZeroVP.DTO;
 /// </summary>
 public sealed record CreateTodoItemRequest
 {
-    // Keep the property without the required keyword to preserve
-    // the custom validation error for missing titles.
     /// <summary>Required todo title, 1–200 characters.</summary>
+    // Intentionally declared without the required keyword: with it, a missing
+    // field fails JSON deserialization, so the custom [Required] message
+    // would never reach the client.
     [Required(AllowEmptyStrings = false, ErrorMessage = "Title is required.")]
     [StringLength(200, MinimumLength = 1, ErrorMessage = "Title must be between 1 and 200 characters.")]
     public string Title { get; init; } = string.Empty;

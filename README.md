@@ -219,7 +219,7 @@ C# source files use UTF-8 with BOM according to `.editorconfig`; Markdown files 
 
 ## MCP
 
-For local setup, tool contracts, and limitations, see [MCP documentation](docs/MCP.md).
+For local setup, tool contracts, and limitations, see [MCP documentation](docs/mcp.md).
 
 ## Agentic workflow
 

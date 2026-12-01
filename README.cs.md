@@ -219,7 +219,7 @@ Zdrojové soubory C# používají podle `.editorconfig` UTF-8 s BOM; Markdown so
 
 ## MCP
 
-Lokální spuštění, kontrakty nástrojů a omezení popisuje [dokumentace MCP](docs/MCP.md).
+Lokální spuštění, kontrakty nástrojů a omezení popisuje [dokumentace MCP](docs/mcp.md).
 
 ## Agentní workflow
 

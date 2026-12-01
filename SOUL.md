@@ -133,7 +133,7 @@ When an endpoint, DTO, MCP tool or configuration option changes, update the matc
 | Change | Documentation |
 |---|---|
 | REST endpoints or DTOs | `docs/OpenAPI.md` |
-| MCP tools | `docs/MCP.md` |
+| MCP tools | `docs/mcp.md` |
 | Storage or multi-instance behavior | `docs/multi-instance.md` |
 | Setup, configuration or usage | `README.md` and `README.cs.md` |
 
