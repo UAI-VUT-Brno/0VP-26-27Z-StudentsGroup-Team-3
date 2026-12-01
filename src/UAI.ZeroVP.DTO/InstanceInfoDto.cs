@@ -1,9 +1,9 @@
 ﻿namespace UAI.ZeroVP.DTO;
 
 /// <summary>
-/// Information about the running API instance.
-/// In Docker lessons, this illustrates which container replica handled the request
-/// and demonstrates that each replica maintains its own isolated in-memory state.
+/// Diagnostic information about the running API instance.
+/// Identifies individual replicas and reports the current todo count
+/// from the configured repository.
 /// </summary>
 public sealed record InstanceInfoDto
 {
@@ -19,10 +19,10 @@ public sealed record InstanceInfoDto
     /// <summary>Current instance timestamp in UTC.</summary>
     public required DateTimeOffset UtcNow { get; init; }
 
-    /// <summary>Process uptime – resets to zero when the container restarts.</summary>
+    /// <summary>Process uptime. Resets when the API process restarts.</summary>
     public required TimeSpan Uptime { get; init; }
 
-    /// <summary>Number of todo items currently held in memory by this instance.</summary>
+    /// <summary>Number of todo items in the configured repository.</summary>
     public required int TodoCount { get; init; }
 
     /// <summary>Unique identifier of the running API instance.</summary>

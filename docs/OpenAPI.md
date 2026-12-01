@@ -1,30 +1,77 @@
+# OpenAPI 3.1 API Documentation
 
-# OpenAPI 3.x API Documentation
+The API uses the built-in OpenAPI support in .NET 10
+(`Microsoft.AspNetCore.OpenApi`) complemented by Swagger UI.
 
-The API utilizes built-in OpenAPI support in .NET 10 (`Microsoft.AspNetCore.OpenApi`) complemented by Swagger UI.
+The OpenAPI specification documents all REST API operations,
+including the health check endpoint, request and response schemas,
+validation constraints, and supported response status codes.
 
 ## Runtime Documentation Access
 
 - **Interactive Swagger UI:** `http://localhost:5258/swagger`
-- **OpenAPI 3.x Specification (JSON):** `http://localhost:5258/openapi/v1.json`
+- **OpenAPI 3.1 specification (JSON):** `http://localhost:5258/openapi/v1.json`
+- **Committed specification:** [openapi.json](openapi.json)
+
+Swagger and the runtime OpenAPI document are enabled by default
+in the Development environment and can be explicitly enabled
+using the `Swagger:Enabled` configuration setting.
 
 ## Covered Endpoints and Response Status Codes
 
-All controllers are annotated with XML documentation comments and `[ProducesResponseType]` attributes.
+All nine API operations include a summary, description, and
+documented response status codes in the OpenAPI specification.
 
-### TodosController (`/api/todos`)
+| Method | Endpoint | Response status codes |
+|---|---|---|
+| GET | `/api/info` | 200 |
+| GET | `/api/todos` | 200, 400 |
+| GET | `/api/todos/{id}` | 200, 404 |
+| POST | `/api/todos` | 201, 400, 415 |
+| POST | `/api/todos/repeat` | 201, 400, 415 |
+| PUT | `/api/todos/{id}` | 200, 400, 404, 409, 415 |
+| POST | `/api/todos/{id}/complete` | 200, 404, 409 |
+| DELETE | `/api/todos/{id}` | 204, 404 |
+| GET | `/health` | 200, 503 |
 
-- `GET /api/todos` – 200 OK (task list with optional `isCompleted` and `userId` filters)
-- `GET /api/todos/{id}` – 200 OK / 404 Not Found (ProblemDetails)
-- `POST /api/todos` – 201 Created (Location header) / 400 Bad Request (ValidationProblemDetails)
-- `POST /api/todos/repeat` – 201 Created (created occurrences) / 400 Bad Request (ValidationProblemDetails)
-- `PUT /api/todos/{id}` – 200 OK / 400 Bad Request / 404 Not Found / 409 Conflict (ProblemDetails)
-- `POST /api/todos/{id}/complete` – 200 OK / 404 Not Found / 409 Conflict (ProblemDetails)
-- `DELETE /api/todos/{id}` – 204 No Content / 404 Not Found
+### Response Status Codes
 
-### InfoController (`/api/info`)
+| Code | Meaning |
+|---|---|
+| 200 | Successful request |
+| 201 | Todo item or recurring occurrences created |
+| 204 | Successful deletion without a response body |
+| 400 | Request or query parameter validation failed |
+| 404 | Resource or route not found |
+| 409 | Optimistic concurrency conflict |
+| 415 | Unsupported request media type |
+| 503 | Unhealthy API instance |
 
-- `GET /api/info` – 200 OK (diagnostic information about the instance including unique `instanceId`, machine name, environment, version, uptime, and total count of stored todos)
+### Health Check
+
+`GET /health` reports the current application health status
+as a plain-text response.
+
+- `200 OK`: Healthy or degraded.
+- `503 Service Unavailable`: Unhealthy.
+
+The health check is explicitly included in the OpenAPI document
+using a document transformer because it is not automatically
+discovered by API Explorer.
+
+### Data Schemas
+
+Request and response DTOs include XML documentation describing
+their properties and supported validation constraints.
+
+Todo priorities are represented as string enum values:
+
+- `Low`
+- `Normal` (default)
+- `High`
+
+Standard API errors use `ProblemDetails` or
+`ValidationProblemDetails` where applicable.
 
 ## Weekly Recurring Todo Creation
 
@@ -189,3 +236,72 @@ The API provides standardized RFC 9457 `ProblemDetails` and `ValidationProblemDe
 - **Malformed IDs:** Todo ID routes use the `{id:guid}` constraint. An incorrectly formatted GUID does not match the route and returns `404 Not Found`.
 - **Invalid Query Values:** Invalid values of known typed query parameters, such as `isCompleted=not-a-boolean`, return `400 Bad Request` with validation errors.
 - **Required Fields:** Unknown JSON properties do not bypass required-field validation.
+
+## Regenerating the OpenAPI Specification
+
+The committed `docs/openapi.json` file must be regenerated
+whenever the documented API contract changes.
+
+Run the following command from the repository root:
+
+```shell
+dotnet run --project src/UAI.ZeroVP.API --configuration Release
+```
+
+With the API running on port 5258, export the specification
+from another terminal.
+
+### Windows (PowerShell)
+
+```powershell
+Invoke-WebRequest -Uri http://localhost:5258/openapi/v1.json -OutFile docs/openapi.json
+```
+
+### Linux / macOS
+
+```bash
+curl --fail --silent --show-error http://localhost:5258/openapi/v1.json -o docs/openapi.json
+```
+
+Review the generated changes before committing the specification.
+
+## Automated OpenAPI Contract Check
+
+The integration test `OpenApiContractTests` verifies that the
+committed specification matches the document generated by the API.
+
+The test uses `WebApplicationFactory` with isolated in-memory
+storage and explicitly enabled Swagger documentation.
+
+Both JSON documents are compared structurally after normalization:
+
+- Environment-specific server addresses are excluded.
+- String line endings are normalized for Windows and Linux.
+- JSON formatting and object property order do not affect equality.
+
+Changes to the documented endpoints, response codes, schemas,
+validation constraints, or descriptions cause the test to fail
+unless the committed specification is regenerated.
+
+Run the contract check independently:
+
+```shell
+dotnet test UAI.ZeroVP.sln --configuration Release --filter FullyQualifiedName~OpenApiContractTests
+```
+
+The check is also executed automatically as part of the existing
+CI pipeline and the complete test suite.
+
+### Verification
+
+The following scenarios were verified during implementation:
+
+| Scenario | Expected result | Observed result |
+|---|---|---|
+| Generated and committed specifications match | PASS | PASS |
+| Endpoint description changes without regeneration | FAIL | FAIL |
+
+The temporary change used for negative verification was reverted.
+
+When the contract check fails, regenerate `docs/openapi.json`,
+review the differences, and rerun the tests before committing.

@@ -28,9 +28,20 @@ public sealed class InfoController : ControllerBase
     }
 
     /// <summary>Returns information about the running API instance.</summary>
-    /// <response code="200">Instance description including the count of stored todos.</response>
+    /// <remarks>
+    /// Provides diagnostic information including the unique instance
+    /// identifier, machine name, environment, assembly version,
+    /// current UTC time, process uptime, and stored todo count.
+    /// The instance identifier can be used to distinguish API replicas.
+    /// </remarks>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <response code="200">
+    /// Instance description including the count of stored todos.
+    /// </response>
     [HttpGet]
-    [ProducesResponseType(typeof(InstanceInfoDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(InstanceInfoDto),
+        StatusCodes.Status200OK)]
     public async Task<ActionResult<InstanceInfoDto>> Get(CancellationToken cancellationToken)
     {
         var version = Assembly.GetExecutingAssembly()

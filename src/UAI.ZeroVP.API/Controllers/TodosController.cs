@@ -37,8 +37,13 @@ public sealed class TodosController : ControllerBase
     /// <summary>
     /// Returns a list of todos, optionally filtered by completion status and user.
     /// </summary>
+    /// <remarks>
+    /// Both filters are optional and can be combined.
+    /// User identifiers are matched exactly and are case-sensitive.
+    /// An empty or whitespace-only user identifier is ignored.
+    /// </remarks>
     /// <param name="isCompleted">
-    /// Optional filter (true/false); omit for all items.
+    /// Optional completion status filter; omit for all items.
     /// </param>
     /// <param name="userId">
     /// Optional user identifier ("My Tasks"); omit for todos of all users.
@@ -47,10 +52,14 @@ public sealed class TodosController : ControllerBase
     /// <response code="200">
     /// List of todos sorted by priority and creation date.
     /// </response>
+    /// <response code="400">Invalid query parameter value.</response>
     [HttpGet]
     [ProducesResponseType(
         typeof(IReadOnlyList<TodoItemDto>),
         StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(ValidationProblemDetails),
+        StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<IReadOnlyList<TodoItemDto>>> GetAll(
         [FromQuery] bool? isCompleted,
         [FromQuery] string? userId,
@@ -65,8 +74,14 @@ public sealed class TodosController : ControllerBase
     }
 
     /// <summary>Returns a single todo item by ID.</summary>
+    /// <remarks>
+    /// Retrieves the current state and version of an existing todo item.
+    /// Use the returned version when submitting a full update.
+    /// </remarks>
+    /// <param name="id">Unique identifier of the todo item.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
     /// <response code="200">The requested todo item.</response>
-    /// <response code="404">Todo item was not found.</response>
+    /// <response code="404">Todo item was not found or the ID is malformed.</response>
     [HttpGet("{id:guid}", Name = nameof(GetById))]
     [ProducesResponseType(
         typeof(TodoItemDto),
@@ -88,8 +103,16 @@ public sealed class TodosController : ControllerBase
     }
 
     /// <summary>Creates a new todo item.</summary>
+    /// <remarks>
+    /// Creates an independent todo item with a unique ID and an initial
+    /// version of 1. The item starts incomplete.
+    /// The Location header identifies the newly created resource.
+    /// </remarks>
+    /// <param name="request">Todo creation parameters.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
     /// <response code="201">Todo created successfully.</response>
     /// <response code="400">Request validation failed.</response>
+    /// <response code="415">Unsupported request media type.</response>
     [HttpPost]
     [ProducesResponseType(
         typeof(TodoItemDto),
@@ -97,6 +120,9 @@ public sealed class TodosController : ControllerBase
     [ProducesResponseType(
         typeof(ValidationProblemDetails),
         StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status415UnsupportedMediaType)]
     public async Task<ActionResult<TodoItemDto>> Create(
         [FromBody] CreateTodoItemRequest request,
         CancellationToken cancellationToken)
@@ -124,12 +150,18 @@ public sealed class TodosController : ControllerBase
     /// <remarks>
     /// Creates the first occurrence and RepeatCount additional
     /// occurrences, each exactly seven days apart.
-    /// Every occurrence has a unique ID.
+    /// The total number of created items is RepeatCount + 1.
+    /// Every occurrence has a unique ID, an initial version of 1,
+    /// and its own UTC due date.
+    /// All occurrences are created atomically and can be managed independently.
     /// </remarks>
+    /// <param name="request">Weekly recurrence creation parameters.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
     /// <response code="201">
     /// All weekly occurrences created successfully.
     /// </response>
     /// <response code="400">Request validation failed.</response>
+    /// <response code="415">Unsupported request media type.</response>
     [HttpPost("repeat")]
     [ProducesResponseType(
         typeof(IReadOnlyList<TodoItemDto>),
@@ -137,6 +169,9 @@ public sealed class TodosController : ControllerBase
     [ProducesResponseType(
         typeof(ValidationProblemDetails),
         StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status415UnsupportedMediaType)]
     public async Task<ActionResult<IReadOnlyList<TodoItemDto>>> Repeat(
         [FromBody] CreateRecurringTodoRequest request,
         CancellationToken cancellationToken)
@@ -187,12 +222,23 @@ public sealed class TodosController : ControllerBase
     /// <summary>
     /// Updates an existing todo item using optimistic concurrency control.
     /// </summary>
+    /// <remarks>
+    /// Performs a full update of the todo item.
+    /// The client must supply the current version obtained from the API.
+    /// A successful update increments the version by one.
+    /// A stale version results in a conflict without modifying stored data.
+    /// Omitted optional properties are overwritten with their default values.
+    /// </remarks>
+    /// <param name="id">Unique identifier of the todo item.</param>
+    /// <param name="request">Updated todo values and expected version.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
     /// <response code="200">Updated todo item.</response>
     /// <response code="400">Request validation failed.</response>
-    /// <response code="404">Todo item was not found.</response>
+    /// <response code="404">Todo item was not found or the ID is malformed.</response>
     /// <response code="409">
     /// The supplied todo version is outdated.
     /// </response>
+    /// <response code="415">Unsupported request media type.</response>
     [HttpPut("{id:guid}")]
     [ProducesResponseType(
         typeof(TodoItemDto),
@@ -206,6 +252,9 @@ public sealed class TodosController : ControllerBase
     [ProducesResponseType(
         typeof(ProblemDetails),
         StatusCodes.Status409Conflict)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status415UnsupportedMediaType)]
     public async Task<ActionResult<TodoItemDto>> Update(
         Guid id,
         [FromBody] UpdateTodoItemRequest request,
@@ -247,10 +296,18 @@ public sealed class TodosController : ControllerBase
     /// <summary>
     /// Marks a todo item as completed using optimistic concurrency control.
     /// </summary>
+    /// <remarks>
+    /// Sets the completion state and maintains the completion timestamp.
+    /// No request body or client-supplied version is required.
+    /// The operation uses the current stored version and returns a conflict
+    /// if another operation modifies the item before the update completes.
+    /// </remarks>
+    /// <param name="id">Unique identifier of the todo item.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
     /// <response code="200">
     /// Todo item with updated completion state.
     /// </response>
-    /// <response code="404">Todo item was not found.</response>
+    /// <response code="404">Todo item was not found or the ID is malformed.</response>
     /// <response code="409">
     /// The todo was modified by another operation.
     /// </response>
@@ -298,8 +355,15 @@ public sealed class TodosController : ControllerBase
     }
 
     /// <summary>Deletes a todo item.</summary>
+    /// <remarks>
+    /// Permanently removes the specified todo item from storage.
+    /// No request body or version parameter is required.
+    /// A successful deletion returns no response body.
+    /// </remarks>
+    /// <param name="id">Unique identifier of the todo item.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
     /// <response code="204">Todo item deleted successfully.</response>
-    /// <response code="404">Todo item was not found.</response>
+    /// <response code="404">Todo item was not found or the ID is malformed.</response>
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(
