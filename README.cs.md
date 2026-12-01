@@ -227,4 +227,6 @@ Skill `/issue-to-pr` pro Claude Code autonomně implementuje GitHub issue a vytv
 
 Návrh workflow a jeho srovnání s GitHub Copilotem popisuje [technická zpráva s benchmarkem](docs/issue-to-pr-report.md) (v angličtině).
 
+Skill `/review-pr` pro Claude Code zkontroluje pull request podle pravidel repozitáře a přidá k němu jeden komentář se zjištěními ke kvalitě kódu, vrstvám, testům a dokumentaci. Pouze komentuje, nikdy neschvaluje ani nemerguje. Podrobnosti popisuje [dokumentace revieweru](.claude/skills/review-pr/README.md) (v angličtině).
+
 Všichni agenti projektu se řídí souborem [`SOUL.md`](SOUL.md), který definuje jejich identitu, pravidla kódu a architektury tohoto repozitáře a hranice toho, co smějí dělat (v angličtině).
