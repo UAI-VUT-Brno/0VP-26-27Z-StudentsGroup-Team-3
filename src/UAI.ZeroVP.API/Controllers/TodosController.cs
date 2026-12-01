@@ -73,6 +73,32 @@ public sealed class TodosController : ControllerBase
         return Ok(items.Select(item => item.ToDto()).ToList());
     }
 
+    
+    [HttpGet("overdue")]
+    public async Task<ActionResult<IReadOnlyList<TodoItemDto>>> GetOverdue(
+        CancellationToken cancellationToken)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var items = await _repository.GetAllAsync(false, null, cancellationToken);
+
+        return Ok(items
+            .Where(item => item.DueAtUtc < now)
+            .Select(item => new TodoItemDto
+            {
+                Id = item.Id,
+                Title = item.Title,
+                Description = item.Description,
+                UserId = item.UserId,
+                Priority = item.Priority,
+                IsCompleted = item.IsCompleted,
+                CreatedAtUtc = item.CreatedAtUtc,
+                DueAtUtc = item.DueAtUtc,
+                CompletedAtUtc = item.CompletedAtUtc,
+                Version = item.Version
+            })
+            .ToList());
+    }
+
     /// <summary>Returns a single todo item by ID.</summary>
     /// <remarks>
     /// Retrieves the current state and version of an existing todo item.
