@@ -41,13 +41,14 @@ public sealed class McpProtocolTests(McpServerFixture server)
         var properties = schema["properties"]!.AsObject();
 
         Assert.Equal(
-            new[] { "isCompleted", "userId" },
+            new[] { "isCompleted", "priority", "userId" },
             properties.Select(p => p.Key).Order().ToArray());
 
         Assert.Contains("boolean", SchemaTypes(properties["isCompleted"]!));
         Assert.Contains("string", SchemaTypes(properties["userId"]!));
+        Assert.Contains("string", SchemaTypes(properties["priority"]!));
 
-        // Both filters are optional.
+        // All filters are optional.
         Assert.Empty(RequiredParameters(schema));
     }
 
@@ -135,6 +136,103 @@ public sealed class McpProtocolTests(McpServerFixture server)
         var message = await CallExpectingRejectionAsync(
             "list_todos",
             new Dictionary<string, object?> { ["userId"] = userId });
+
+        Assert.Contains("INVALID_ARGUMENT", message);
+    }
+
+    [Theory]
+    [InlineData(null, null, "Low", 32)]
+    [InlineData(null, null, "Normal", 35)]
+    [InlineData(null, null, "High", 33)]
+    [InlineData(null, null, "high", 33)]
+    [InlineData(null, McpTestData.UserA, "High", 13)]
+    [InlineData(false, null, "Low", 17)]
+    [InlineData(true, McpTestData.UserA, "High", 7)]
+    public async Task ListTodos_WithPriority_ReturnsExactMatchingTodos(
+        bool? isCompleted,
+        string? userId,
+        string priority,
+        int expectedCount)
+    {
+        var arguments = new Dictionary<string, object?>();
+
+        if (isCompleted is not null)
+        {
+            arguments["isCompleted"] = isCompleted;
+        }
+
+        if (userId is not null)
+        {
+            arguments["userId"] = userId;
+        }
+
+        arguments["priority"] = priority;
+
+        var result = await server.Client.CallToolAsync("list_todos", arguments);
+
+        var actual = ReadTodos(result);
+
+        var expectedPriority = Enum.Parse<TodoPriority>(priority, ignoreCase: true);
+        var expected = McpTestData.Todos
+            .Where(t => isCompleted is null || t.IsCompleted == isCompleted)
+            .Where(t => userId is null || t.UserId == userId)
+            .Where(t => t.Priority == expectedPriority)
+            .Select(McpTestData.ToExpectedDto)
+            .OrderBy(t => t.Id)
+            .ToList();
+
+        // Count computed from the seed data, independent of the filter logic above.
+        Assert.Equal(expectedCount, actual.Count);
+
+        // Exact content, independent of ordering.
+        Assert.Equal(expected, actual.OrderBy(t => t.Id).ToList());
+    }
+
+    [Fact]
+    public async Task ListTodos_NullPriority_ReturnsAllTodos()
+    {
+        var result = await server.Client.CallToolAsync(
+            "list_todos",
+            new Dictionary<string, object?> { ["priority"] = null });
+
+        var actual = ReadTodos(result);
+
+        var expected = McpTestData.Todos
+            .Select(McpTestData.ToExpectedDto)
+            .OrderBy(t => t.Id)
+            .ToList();
+
+        Assert.Equal(100, actual.Count);
+        Assert.Equal(expected, actual.OrderBy(t => t.Id).ToList());
+    }
+
+    [Theory]
+    [InlineData("Urgent")]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("1")]
+    [InlineData("5")]
+    [InlineData("Low,High")]
+    public async Task ListTodos_InvalidPriority_ReturnsInvalidArgument(string priority)
+    {
+        var message = await CallExpectingRejectionAsync(
+            "list_todos",
+            new Dictionary<string, object?> { ["priority"] = priority });
+
+        Assert.Contains("INVALID_ARGUMENT", message);
+    }
+
+    [Fact]
+    public async Task ListTodos_InvalidPriorityWithValidFilters_ReturnsInvalidArgument()
+    {
+        var message = await CallExpectingRejectionAsync(
+            "list_todos",
+            new Dictionary<string, object?>
+            {
+                ["isCompleted"] = true,
+                ["userId"] = McpTestData.UserA,
+                ["priority"] = "Urgent"
+            });
 
         Assert.Contains("INVALID_ARGUMENT", message);
     }
