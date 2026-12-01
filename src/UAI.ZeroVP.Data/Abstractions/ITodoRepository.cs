@@ -1,4 +1,5 @@
 ﻿using UAI.ZeroVP.Data.Entities;
+using UAI.ZeroVP.DTO;
 
 namespace UAI.ZeroVP.Data.Abstractions;
 
@@ -9,13 +10,15 @@ namespace UAI.ZeroVP.Data.Abstractions;
 /// </summary>
 public interface ITodoRepository
 {
-    /// <summary>Returns all todo items, optionally filtered by completion status and owner.</summary>
+    /// <summary>Returns all todo items, optionally filtered by completion status, owner and priority.</summary>
     /// <param name="isCompleted">Completion status filter; <c>null</c> = no filter.</param>
     /// <param name="userId">User identifier filter; <c>null</c> = no filter (all users).</param>
+    /// <param name="priority">Priority filter; <c>null</c> = no filter (all priorities).</param>
     /// <param name="cancellationToken">Cancellation token to cancel the operation.</param>
     Task<IReadOnlyList<TodoItem>> GetAllAsync(
         bool? isCompleted = null,
         string? userId = null,
+        TodoPriority? priority = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>Returns a todo item by its identifier, or <c>null</c> if it does not exist.</summary>

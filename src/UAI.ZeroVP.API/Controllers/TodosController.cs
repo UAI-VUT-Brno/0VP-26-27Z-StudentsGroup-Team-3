@@ -35,10 +35,10 @@ public sealed class TodosController : ControllerBase
     }
 
     /// <summary>
-    /// Returns a list of todos, optionally filtered by completion status and user.
+    /// Returns a list of todos, optionally filtered by completion status, user and priority.
     /// </summary>
     /// <remarks>
-    /// Both filters are optional and can be combined.
+    /// All filters are optional and can be combined.
     /// User identifiers are matched exactly and are case-sensitive.
     /// An empty or whitespace-only user identifier is ignored.
     /// </remarks>
@@ -47,6 +47,9 @@ public sealed class TodosController : ControllerBase
     /// </param>
     /// <param name="userId">
     /// Optional user identifier ("My Tasks"); omit for todos of all users.
+    /// </param>
+    /// <param name="priority">
+    /// Optional priority filter (Low, Normal, High); omit for todos of all priorities.
     /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <response code="200">
@@ -63,11 +66,13 @@ public sealed class TodosController : ControllerBase
     public async Task<ActionResult<IReadOnlyList<TodoItemDto>>> GetAll(
         [FromQuery] bool? isCompleted,
         [FromQuery] string? userId,
+        [FromQuery] TodoPriority? priority,
         CancellationToken cancellationToken)
     {
         var items = await _repository.GetAllAsync(
             isCompleted,
             TodoMapper.NormalizeUserId(userId),
+            priority,
             cancellationToken);
 
         return Ok(items.Select(item => item.ToDto()).ToList());

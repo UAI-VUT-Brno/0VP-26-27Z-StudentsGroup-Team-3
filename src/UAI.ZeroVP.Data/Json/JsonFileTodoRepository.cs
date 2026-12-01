@@ -286,6 +286,7 @@ public sealed class JsonFileTodoRepository : ITodoRepository
     public Task<IReadOnlyList<TodoItem>> GetAllAsync(
         bool? isCompleted = null,
         string? userId = null,
+        TodoPriority? priority = null,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -298,6 +299,7 @@ public sealed class JsonFileTodoRepository : ITodoRepository
             IReadOnlyList<TodoItem> result = _items.Values
                 .Where(item => isCompleted is null || item.IsCompleted == isCompleted)
                 .Where(item => userId is null || item.UserId == userId)
+                .Where(item => priority is null || item.Priority == priority)
                 .OrderByDescending(item => item.Priority)
                 .ThenBy(item => item.CreatedAtUtc)
                 .Select(item => item.Clone())
