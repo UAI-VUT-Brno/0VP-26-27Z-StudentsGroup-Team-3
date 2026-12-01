@@ -466,4 +466,34 @@ public class InMemoryTodoRepositoryTests
         // Assert
         Assert.Empty(items);
     }
+
+    [Fact]
+    public async Task GetAllAsync_ReturnsItemsByPriorityThenCreationTime()
+    {
+        // Arrange
+        var repository = CreateEmptyRepository();
+        var baseTime = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+
+        await repository.AddAsync(CreateOrderedItem("Normal old", TodoPriority.Normal, baseTime));
+        await repository.AddAsync(CreateOrderedItem("Low", TodoPriority.Low, baseTime.AddHours(-2)));
+        await repository.AddAsync(CreateOrderedItem("High new", TodoPriority.High, baseTime.AddHours(1)));
+        await repository.AddAsync(CreateOrderedItem("High old", TodoPriority.High, baseTime.AddHours(-1)));
+
+        // Act
+        var items = await repository.GetAllAsync();
+
+        // Assert
+        Assert.Equal(
+            new[] { "High old", "High new", "Normal old", "Low" },
+            items.Select(item => item.Title));
+    }
+
+    private static TodoItem CreateOrderedItem(string title, TodoPriority priority, DateTimeOffset createdAtUtc) => new()
+    {
+        Id = Guid.NewGuid(),
+        Title = title,
+        Priority = priority,
+        CreatedAtUtc = createdAtUtc,
+        UpdatedAtUtc = createdAtUtc
+    };
 }

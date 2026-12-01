@@ -302,4 +302,36 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         Assert.Single(all);
         Assert.Empty(filtered);
     }
+
+    [Fact]
+    public async Task GetAllAsync_ReturnsItemsByPriorityThenCreationTime()
+    {
+        // Arrange
+        var options = new JsonFileTodoOptions { FilePath = _tempFilePath, SeedSampleData = false };
+        var repository = new JsonFileTodoRepository(options, TimeProvider.System, NullLogger<JsonFileTodoRepository>.Instance);
+        var baseTime = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+
+        await repository.AddAsync(CreateOrderedItem("Normal old", TodoPriority.Normal, baseTime));
+        await repository.AddAsync(CreateOrderedItem("Low", TodoPriority.Low, baseTime.AddHours(-2)));
+        await repository.AddAsync(CreateOrderedItem("High new", TodoPriority.High, baseTime.AddHours(1)));
+        await repository.AddAsync(CreateOrderedItem("High old", TodoPriority.High, baseTime.AddHours(-1)));
+
+        // Act - a second instance reads the persisted file
+        var reloaded = new JsonFileTodoRepository(options, TimeProvider.System, NullLogger<JsonFileTodoRepository>.Instance);
+        var items = await reloaded.GetAllAsync();
+
+        // Assert
+        Assert.Equal(
+            new[] { "High old", "High new", "Normal old", "Low" },
+            items.Select(item => item.Title));
+    }
+
+    private static TodoItem CreateOrderedItem(string title, TodoPriority priority, DateTimeOffset createdAtUtc) => new()
+    {
+        Id = Guid.NewGuid(),
+        Title = title,
+        Priority = priority,
+        CreatedAtUtc = createdAtUtc,
+        UpdatedAtUtc = createdAtUtc
+    };
 }
