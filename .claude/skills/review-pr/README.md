@@ -2,6 +2,8 @@
 
 An automated code reviewer for pull requests of this repository. It reviews the changes of one pull request against `SOUL.md` and posts one review comment with findings on code quality, layering, domain rules, tests and documentation, each with evidence, severity and a proposed fix.
 
+The same reviewer also runs automatically as stage 7 of `/issue-to-pr` on every pull request the workflow creates (see `.claude/skills/issue-to-pr/README.md`).
+
 The reviewer only comments. It never approves, requests changes, pushes commits or merges; these decisions belong to the team (`SOUL.md`, section 8).
 
 ## Runtime
@@ -139,3 +141,4 @@ The review stops with a clear message when:
 | Part | Issue |
 |---|---|
 | C# reviewer, `/review-pr` | OVP-T3-25 |
+| Review stage in `/issue-to-pr` | OVP-T3-26 |
