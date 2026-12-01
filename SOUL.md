@@ -313,7 +313,9 @@ Each agent may do only what its role needs. Claude Code enforces the tool lists 
 - Installing tools or packages, or adding package references, unless the issue explicitly requires a new package.
 - Reading, printing or committing secrets and tokens.
 - Editing `SOUL.md` or `.claude/` as a side effect of a task. These files change only when an issue explicitly targets them.
-- Working around a failed check instead of stopping and reporting it.
+- Bypassing a failed check instead of fixing it or stopping and reporting it: skipping, deleting or weakening a test, suppressing a warning, relaxing build or CI settings, or ignoring a failed result.
+
+Fixing the root cause of a failure and rerunning the verification is not a workaround. It is explicitly allowed and is the purpose of the QA agent's diagnostic and repair loop: at most 4 runs in total, so at most 3 repair cycles, as defined in `.claude/skills/issue-to-pr/prompts/diagnostic-repair.md`. When the loop ends without success, the agent stops and reports the failure.
 
 ### Review boundaries
 
