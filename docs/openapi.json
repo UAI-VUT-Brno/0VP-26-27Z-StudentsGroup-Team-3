@@ -90,7 +90,7 @@
         "summary": "Creates a new todo item.",
         "description": "Creates an independent todo item with a unique ID and an initial\r\nversion of 1. The item starts incomplete.\r\nThe Location header identifies the newly created resource.",
         "requestBody": {
-          "description": "Cancellation token.",
+          "description": "Todo creation parameters.",
           "content": {
             "application/json": {
               "schema": {
@@ -206,7 +206,7 @@
           }
         ],
         "requestBody": {
-          "description": "Cancellation token.",
+          "description": "Updated todo values and expected version.",
           "content": {
             "application/json": {
               "schema": {
@@ -325,7 +325,7 @@
         "summary": "Creates a weekly sequence of independent todo items.",
         "description": "Creates the first occurrence and RepeatCount additional\r\noccurrences, each exactly seven days apart.\r\nThe total number of created items is RepeatCount + 1.\r\nEvery occurrence has a unique ID, an initial version of 1,\r\nand its own UTC due date.\r\nAll occurrences are created atomically and can be managed independently.",
         "requestBody": {
-          "description": "Cancellation token.",
+          "description": "Weekly recurrence creation parameters.",
           "content": {
             "application/json": {
               "schema": {
@@ -469,7 +469,8 @@
       "CreateRecurringTodoRequest": {
         "required": [
           "title",
-          "firstDueAtUtc"
+          "firstDueAtUtc",
+          "repeatCount"
         ],
         "type": "object",
         "properties": {
@@ -502,10 +503,7 @@
             "$ref": "#/components/schemas/TodoPriority"
           },
           "firstDueAtUtc": {
-            "type": [
-              "null",
-              "string"
-            ],
+            "type": "string",
             "description": "Required UTC due date of the first occurrence.\r\nThe timezone offset must be zero.",
             "format": "date-time"
           },
@@ -728,7 +726,8 @@
       },
       "UpdateTodoItemRequest": {
         "required": [
-          "title"
+          "title",
+          "version"
         ],
         "type": "object",
         "properties": {

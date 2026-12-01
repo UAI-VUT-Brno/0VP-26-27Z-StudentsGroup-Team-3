@@ -5,6 +5,7 @@ using ModelContextProtocol.AspNetCore;
 using UAI.ZeroVP.API.Mcp;
 using UAI.ZeroVP.Data.DependencyInjection;
 using UAI.ZeroVP.Data.InMemory;
+using UAI.ZeroVP.DTO;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -86,9 +87,52 @@ else
 builder.Services.AddHealthChecks();
 
 // OpenAPI document generator (.NET 10 Microsoft.AspNetCore.OpenApi).
-// OpenAPI document generator (.NET 10 Microsoft.AspNetCore.OpenApi).
 builder.Services.AddOpenApi(options =>
 {
+    // Align generated schemas with existing request validation.
+    options.AddSchemaTransformer((schema, context, cancellationToken) =>
+    {
+        if (context.JsonTypeInfo.Type == typeof(CreateRecurringTodoRequest))
+        {
+            schema.Required ??= new HashSet<string>();
+            schema.Required.Add("repeatCount");
+
+            if (schema.Properties is not null &&
+                schema.Properties.TryGetValue("firstDueAtUtc", out var property) &&
+                property is OpenApiSchema dueDateSchema)
+            {
+                dueDateSchema.Type = JsonSchemaType.String;
+            }
+        }
+
+        if (context.JsonTypeInfo.Type == typeof(UpdateTodoItemRequest))
+        {
+            schema.Required ??= new HashSet<string>();
+            schema.Required.Add("version");
+        }
+
+        return Task.CompletedTask;
+    });
+
+    // Ensure request body descriptions match the actual request DTOs.
+    options.AddOperationTransformer((operation, context, cancellationToken) =>
+    {
+        if (operation.RequestBody is OpenApiRequestBody requestBody &&
+            context.Description.ActionDescriptor.RouteValues
+                .TryGetValue("action", out var actionName))
+        {
+            requestBody.Description = actionName switch
+            {
+                "Create" => "Todo creation parameters.",
+                "Repeat" => "Weekly recurrence creation parameters.",
+                "Update" => "Updated todo values and expected version.",
+                _ => requestBody.Description
+            };
+        }
+
+        return Task.CompletedTask;
+    });
+
     options.AddDocumentTransformer((document, context, cancellationToken) =>
     {
         document.Info = new OpenApiInfo
