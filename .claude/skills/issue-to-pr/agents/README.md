@@ -8,6 +8,7 @@ The subagents are defined in `.claude/agents/`, where Claude Code loads them and
 | `issue-to-pr-implementer` | 3 Implement | Read, Grep, Glob, Edit, Write, Bash, PowerShell | Edits only `src/` and `tests/`; local git commits and `dotnet format whitespace` on new files only; no build, test or push | OVP-T3-19 |
 | `issue-to-pr-qa` | 4 Verify | Defined in OVP-T3-20 | `dotnet build`, `dotnet test`, edit files in `src/` and `tests/` | OVP-T3-20 |
 | `issue-to-pr-release` | 1 Prepare, 5 Document, 6 Publish | Defined in OVP-T3-21 | git, `gh pr create`, edit files in `docs/` and `README*.md` | OVP-T3-21 |
+| `csharp-reviewer` | 7 Review | Read, Grep, Glob, Write, Bash, PowerShell | Writes only `review.md`; reads the pull request head with read-only git commands; builds and tests in a temporary worktree; never comments, approves or merges itself | OVP-T3-25, OVP-T3-26 |
 
 ## How permissions are enforced
 
@@ -23,3 +24,4 @@ Every agent receives the issue number and the run folder path from the orchestra
 |---|---|---|
 | `issue-to-pr-planner` | `issue.json`, `branch.md` | `plan.md` |
 | `issue-to-pr-implementer` | `plan.md`, `branch.md` | `implementation.md`, commits on the feature branch |
+| `csharp-reviewer` | `review-<k>/pr.json`, `review-<k>/issue.json` | `review-<k>/review.md` |
