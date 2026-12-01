@@ -9,12 +9,19 @@ A sample REST API for managing ToDo items, developed as a .NET 10 teaching proje
 ```text
 UAI.ZeroVP.sln                  Solution file
 src/
-├── UAI.ZeroVP.DTO/            API contracts and validation
-├── UAI.ZeroVP.Data/           Entities and repository implementations
-└── UAI.ZeroVP.API/            ASP.NET Core API, controllers and mapping
+├── UAI.ZeroVP.DTO/             API contracts and validation
+├── UAI.ZeroVP.Data/            Entities and repository implementations
+└── UAI.ZeroVP.API/             ASP.NET Core API, controllers, mapping and MCP
 tests/                          xUnit tests
 docs/                           Technical documentation
 scripts/                        Local integration-test scripts
+.claude/                        AI agents, skills and workflow configuration
+.github/                        GitHub Actions CI configuration
+Dockerfile                      Multi-stage API container build
+docker-compose.yml              Three API instances with shared storage
+SOUL.md                         Repository rules and AI agent boundaries
+README.md                       English project documentation
+README.cs.md                    Czech project documentation
 ```
 
 The solution has three main projects:
@@ -27,11 +34,25 @@ The solution has three main projects:
 
 Controllers depend on the `ITodoRepository` abstraction rather than a concrete storage implementation.
 
+## Architecture
+
+The application follows a layered architecture that separates public
+contracts, data storage and HTTP application logic.
+
+REST controllers and MCP tools use the `ITodoRepository` abstraction.
+The concrete repository implementation is selected through dependency
+injection according to the application environment.
+
+For layer diagrams, request processing, storage synchronization,
+optimistic concurrency, Docker deployment, testing, CI and AI-assisted
+development workflows, see the [architecture overview](docs/architecture.md).
+
 ## Requirements and local setup
 
 - .NET 10 SDK
 - PowerShell for the Windows examples and the optional two-process integration test
 - A writable directory for persistent JSON data
+- Docker Engine or Docker Desktop with Docker Compose v2 or later for container deployment
 
 Build and run from the repository root:
 
@@ -208,6 +229,7 @@ The original course case studies (`case-study-a-dockerfile`, `case-study-b-tooli
 
 ## Further documentation
 
+- [Project architecture](docs/architecture.md)
 - [Multi-instance JSON storage](docs/multi-instance.md)
 - [Docker and Docker Compose](docs/docker.md)
 - [API performance](docs/api-performance.md)

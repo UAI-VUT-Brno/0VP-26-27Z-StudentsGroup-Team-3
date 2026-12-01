@@ -7,14 +7,21 @@ Ukázkové REST API pro správu úkolů (ToDo), vytvořené v .NET 10 jako výuk
 ## Struktura repozitáře
 
 ```text
-UAI.ZeroVP.sln                  Soubor solution
+UAI.ZeroVP.sln                  Soubor řešení
 src/
-├── UAI.ZeroVP.DTO/            Datové kontrakty API a validace
-├── UAI.ZeroVP.Data/           Entity a implementace repozitářů
-└── UAI.ZeroVP.API/            ASP.NET Core API, kontrolery a mapování
-tests/                          Testy xUnit
+├── UAI.ZeroVP.DTO/             API kontrakty a validace
+├── UAI.ZeroVP.Data/            Entity a implementace repository
+└── UAI.ZeroVP.API/             ASP.NET Core API, controllery, mapování a MCP
+tests/                          xUnit testy
 docs/                           Technická dokumentace
-scripts/                        Skripty pro lokální integrační testy
+scripts/                        Lokální integrační testovací skripty
+.claude/                        AI agenti, skills a konfigurace workflow
+.github/                        Konfigurace CI v GitHub Actions
+Dockerfile                      Vícefázové sestavení API kontejneru
+docker-compose.yml              Tři API instance se sdíleným úložištěm
+SOUL.md                         Pravidla repozitáře a hranice činnosti AI agentů
+README.md                       Anglická dokumentace projektu
+README.cs.md                    Česká dokumentace projektu
 ```
 
 Řešení obsahuje tři hlavní projekty:
@@ -27,11 +34,26 @@ scripts/                        Skripty pro lokální integrační testy
 
 Kontrolery závisejí na rozhraní `ITodoRepository`, nikoliv na konkrétní implementaci úložiště.
 
+## Architektura
+
+Aplikace využívá vrstvenou architekturu, která odděluje veřejné
+datové kontrakty, datové úložiště a aplikační logiku HTTP.
+
+REST controllery a MCP nástroje využívají abstrakci `ITodoRepository`.
+Konkrétní implementace repository je vybírána prostřednictvím
+dependency injection podle prostředí aplikace.
+
+Diagramy vrstev, zpracování požadavků, synchronizaci úložiště,
+optimistické řízení souběhu, nasazení pomocí Dockeru, testování,
+CI a vývojové workflow s využitím AI popisuje
+[přehled architektury](docs/architecture.md).
+
 ## Požadavky a lokální spuštění
 
 - .NET 10 SDK
 - PowerShell pro příklady ve Windows a volitelný integrační test dvou procesů
 - Zapisovatelný adresář pro perzistentní JSON data
+- Docker Engine nebo Docker Desktop s Docker Compose v2 nebo novějším pro nasazení v kontejnerech
 
 Sestavení a spuštění z kořenového adresáře repozitáře:
 
@@ -208,6 +230,7 @@ Původní případové studie z výuky (`case-study-a-dockerfile`, `case-study-b
 
 ## Další dokumentace
 
+- [Architektura projektu](docs/architecture.md)
 - [Multi-instance JSON úložiště](docs/multi-instance.md)
 - [Docker a Docker Compose](docs/docker.md)
 - [Výkon API](docs/api-performance.md)

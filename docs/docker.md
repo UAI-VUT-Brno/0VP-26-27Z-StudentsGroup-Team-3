@@ -14,7 +14,7 @@ JSON storage file through a named Docker volume.
 
 ## Requirements
 
-- Docker Desktop / Docker Engine with Docker Compose v2
+- Docker Desktop / Docker Engine with Docker Compose v2 or later
 
 ## Build the image
 
@@ -37,6 +37,10 @@ The image:
 ```powershell
 docker compose up --build -d
 ```
+On the first execution, Compose may attempt to pull the application
+image before building it locally. An initial pull-access warning
+is not a deployment failure if the subsequent local build and
+container startup complete successfully.
 
 | Service | URL                     |
 |---------|-------------------------|
