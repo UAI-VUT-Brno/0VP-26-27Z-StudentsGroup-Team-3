@@ -28,10 +28,10 @@ Findings outside the scope of standard abstractions (for example duplicated samp
 | R4 | Collections | `IReadOnlyList<T>` in repository and API signatures | **Retained** (already standard) |
 | R5 | Resources | `IDisposable` / `IAsyncDisposable` | **Already applied where needed**; repositories do not need it |
 | R6 | Configuration | Options classes registered directly instead of `IOptions<T>` | **Retained** |
-| R7 | Synchronization | Polling loop with `Thread.Sleep` for the cross-process file lock | **Retained** |
 | R8 | Errors | Custom `TodoConcurrencyException` | **Retained** |
 | D1 | Duplicated logic | Identical sample-data seeding in both repositories | **Deferred** to OVP-T3-32 |
 | D2 | Synchronization | The static `FileLock` is shared by all JSON repository instances, including instances with different file paths | **Deferred** to OVP-T3-32 |
+| D3 | Synchronization | Blocking `Thread.Sleep` polling and synchronous file I/O in the JSON repository | **Mandatory fix, deferred** to OVP-T3-32 |
 
 ## 3. Adopted Changes
 
@@ -44,7 +44,7 @@ Both repositories sorted the result of `GetAllAsync` with the same inline expres
 .ThenBy(item => item.CreatedAtUtc)
 ```
 
-The rule is part of the repository contract (the REST and MCP documentation describe the list as sorted by priority and creation date), but it existed in two places that could drift apart. It was also not covered by any test.
+The rule is part of the repository contract (the REST and MCP documentation describe the list as sorted by priority and creation date), but it existed in two places that could drift apart. Only the in-memory repository had a test for it (`InMemoryTodoRepositoryTests.GetAllAsync_SortsByPriorityThenCreatedAt`); the order of the JSON repository was not tested.
 
 `TodoItemListOrderComparer` (`src/UAI.ZeroVP.Data/Entities/TodoItemListOrderComparer.cs`) implements the standard `IComparer<TodoItem>` interface and is used with `Enumerable.Order(IComparer<T>)`:
 
@@ -92,7 +92,7 @@ A domain-specific repository interface is the intended abstraction boundary betw
 
 The code already uses the appropriate standard interfaces:
 
-- Repository methods return `IReadOnlyList<TodoItem>` backed by new lists, so callers receive a snapshot they cannot modify.
+- Repository methods return `IReadOnlyList<TodoItem>`. The interface only exposes a read-only view: it does not make the list or its elements immutable, and a caller could cast it back to `List<T>` or change an entity. The repository state is protected by what is returned, not by the interface: every call returns a new list that contains cloned entities, so changes made by a caller never reach the stored items.
 - `AddRangeAsync` accepts `IReadOnlyList<TodoItem>`, because it needs the count and enumerates the input more than once.
 - Controllers and the MCP result type return `IReadOnlyList<TodoItemDto>`.
 - `IEnumerable<T>` is used internally for the deferred query in `ApplyListQuery`.
@@ -109,10 +109,6 @@ No change is needed.
 
 `JsonFileTodoOptions` and `InMemoryTodoOptions` are bound once at startup and registered as singletons. The standard options pattern (`IOptions<T>`) would add value with reloadable or validated configuration, which the application does not use. It would also require changing the repository constructors that tests use directly. The current approach is retained; configuration validation is reviewed in OVP-T3-32.
 
-### R7 – Polling for the cross-process lock
-
-The JSON repository retries opening the lock file with `FileShare.None` for up to ten seconds and waits 50 ms between attempts with `Thread.Sleep`. .NET has no awaitable cross-process file lock, and asynchronous in-process primitives such as `SemaphoreSlim` cannot coordinate separate processes. The repository methods perform their work synchronously and return completed tasks, so blocking inside them is consistent with the current design. Changing this would be a larger redesign of the storage layer.
-
 ### R8 – `TodoConcurrencyException`
 
 A dedicated exception type lets the API translate a version conflict into `409 Conflict` without inspecting messages. No framework exception expresses this domain conflict.
@@ -121,6 +117,7 @@ A dedicated exception type lets the API translate a version conflict into `409 C
 
 - **D1 – Duplicated sample data.** `Seed` and `AddSeedItem` are identical in both repositories. This is duplicated domain data rather than framework functionality.
 - **D2 – Static file lock.** `FileLock` is static, so all JSON repository instances in a process share it, even when they use different files. This is safe but serializes unrelated storage files; whether it should be scoped per file path belongs to the concurrency review.
+- **D3 – Blocking constructs in the JSON repository (mandatory fix).** The repository retries opening the lock file with `FileShare.None` for up to ten seconds and blocks the thread with `Thread.Sleep(50)` between attempts; file I/O is synchronous and the methods return completed tasks. Blocking constructs such as `Thread.Sleep` inside asynchronous code are not accepted in this project, so this is not a retained design decision but a required correction. It needs an asynchronous storage refactoring (an awaitable in-process lock, `Task.Delay` while waiting for the cross-process lock and asynchronous file I/O), which is outside the scope of this issue and is implemented in OVP-T3-32.
 
 ## 6. Behavior and Contracts
 
@@ -134,7 +131,16 @@ A dedicated exception type lets the API translate a version conflict into `409 C
 | Test | Purpose |
 |---|---|
 | `TodoItemListOrderComparerTests` (5 tests) | Priority order, creation-time order within the same priority, equal items, `null` handling and sorting a mixed list |
-| `InMemoryTodoRepositoryTests.GetAllAsync_ReturnsItemsByPriorityThenCreationTime` | Regression test of the list order in the in-memory repository |
 | `JsonFileTodoRepositoryTests.GetAllAsync_ReturnsItemsByPriorityThenCreationTime` | Regression test of the list order in the JSON repository, read through a second instance from the persisted file |
 
-The existing filter, concurrency, batch and multi-instance tests cover the remaining changed code paths.
+The list order of the in-memory repository is covered by the existing `InMemoryTodoRepositoryTests.GetAllAsync_SortsByPriorityThenCreatedAt`, so no second ordering test was added for it. The existing filter, concurrency, batch and multi-instance tests cover the remaining changed code paths.
+
+## 8. Verification
+
+Because the synchronization primitives and the underlying collections changed, the verification includes the standalone multi-process integration test, which is not part of `dotnet test`.
+
+| Check | Result |
+|---|---|
+| Release build | Passed, 0 warnings |
+| Automated tests | 162 / 162 passed |
+| Multi-process integration test (`scripts/test-multi-instance.ps1`, two API processes sharing one JSON file) | `ALL MULTI-PROCESS TESTS PASSED`: distinct instance IDs, shared-data visibility, stale-update rejection with `409`, 40 concurrent writes without data loss and a valid JSON file |
