@@ -1,63 +1,73 @@
-# Read-only ToDo MCP server
+# Read-only ToDo MCP Server
 
-The application exposes two read-only tools through Streamable HTTP at `/mcp`, using the official `ModelContextProtocol.AspNetCore` SDK version 2.3.1.
+## Overview
 
-Both tools use the existing `ITodoRepository` and public todo DTOs. They do not modify data. The REST API remains unchanged.
+The application exposes todo data to AI clients through the Model
+Context Protocol (MCP), using the official
+`ModelContextProtocol.AspNetCore` SDK version 2.3.1.
 
-## Availability
+| Property | Value |
+|---|---|
+| Endpoint | `/mcp` |
+| Transport | Streamable HTTP |
+| Session mode | Stateless |
+| Access | Read-only |
+| Environment | Development only |
+| Configuration | `Mcp:Enabled=true` |
+| Authentication | None |
 
-MCP is disabled by default through `Mcp:Enabled=false`.
+MCP tools use the existing `ITodoRepository` and public
+`TodoItemDto` objects. They do not modify stored data or bypass
+the repository abstraction. The REST API remains unchanged.
 
-The endpoint is mapped only when both conditions hold:
+## Availability and Security
 
-- The environment is `Development`.
-- `Mcp:Enabled` is `true`.
+MCP is disabled by default.
+
+The endpoint is mapped only when both conditions are met:
+
+- The application runs in the `Development` environment.
+- `Mcp:Enabled` is explicitly set to `true`.
 
 Otherwise, `/mcp` returns HTTP 404.
 
-This classroom configuration has no authentication or authorization. Use only test data and a loopback address. It is not safe to expose publicly. The Development check alone does not restrict network access; keep the application bound to loopback.
+The MCP endpoint has no authentication or authorization.
+Any client that can reach the endpoint can read todo data.
 
-## Local startup
+Use only test data and bind the application to a loopback address.
+Do not expose the MCP endpoint publicly or through a public tunnel.
 
-Run from the repository root:
+## Supported MCP Primitives
 
-```powershell
-& {
-    dotnet run --project src/UAI.ZeroVP.API --no-launch-profile -- `
-        --environment Development `
-        --urls http://127.0.0.1:5258 `
-        --Mcp:Enabled=true `
-        --TodoStorage:FilePath=data/mcp-dev-todos.json `
-        --TodoStorage:SeedSampleData=true
-}
-```
+| Primitive | Supported | Description |
+|---|---|---|
+| Tools | Yes | `list_todos` and `get_todo` |
+| Resources | No | No MCP resources are registered. |
+| Prompts | No | No MCP prompt templates are registered. |
 
-This uses a separate development JSON file. The relative storage path is resolved by the application's storage configuration. Do not commit generated test data.
+The server intentionally exposes only tools. Read-only todo data
+access is covered by the two query tools, so separate resource
+representations are unnecessary for the current scope.
 
-Stop the application with Ctrl+C.
-
-## Client connection
-
-Configure an MCP client supporting Streamable HTTP:
-
-- URL: `http://127.0.0.1:5258/mcp`
-- Transport: Streamable HTTP
-- Authentication: none
-
-The server uses stateless transport. Let the client SDK handle protocol negotiation and HTTP headers.
+Prompt templates are not required because clients can invoke
+the tools directly based on user requests.
 
 ## Tools
 
 ### `list_todos`
 
-Optional arguments:
+Returns all todos matching the supplied optional filters.
 
-| Argument | Type | Behavior |
-|---|---|---|
-| `isCompleted` | boolean | Omit or use null to include both completion states. |
-| `userId` | string | Omit or use null to include all users and unassigned todos. |
+| Argument | Type | Required | Behavior |
+|---|---|---|---|
+| `isCompleted` | boolean or null | No | Omit or use null to include both completion states. |
+| `userId` | string or null | No | Omit or use null to include all users and unassigned todos. |
 
-User IDs are trimmed and matched exactly, with case sensitivity, as in the REST API. Unlike the REST API, which treats an empty or whitespace-only `userId` as no filter, `list_todos` rejects such values with `INVALID_ARGUMENT`.
+User identifiers are trimmed and matched exactly, with case
+sensitivity.
+
+Unlike the REST API, this tool rejects empty or whitespace-only
+user identifiers with `INVALID_ARGUMENT`.
 
 When both filters are supplied, todos must match both.
 
@@ -70,7 +80,7 @@ Example arguments:
 }
 ```
 
-Successful structured output:
+Successful structured output when no todos match:
 
 ```json
 {
@@ -78,15 +88,17 @@ Successful structured output:
 }
 ```
 
-The array contains all matching public `TodoItemDto` objects. An empty array is a successful result. No pagination or silent truncation is applied.
+The `todos` array contains public `TodoItemDto` objects.
+An empty array is a successful result.
+No pagination or silent truncation is applied.
 
 ### `get_todo`
 
-Required argument:
+Returns a single todo by its unique identifier.
 
-| Argument | Type | Behavior |
-|---|---|---|
-| `id` | string | A todo identifier in GUID format. |
+| Argument | Type | Required | Behavior |
+|---|---|---|---|
+| `id` | string | Yes | A valid GUID identifying an existing todo. |
 
 Example arguments:
 
@@ -98,42 +110,271 @@ Example arguments:
 
 Use an actual ID returned by `list_todos`.
 
-Successful structured output contains a `todo` object matching the public `TodoItemDto`.
+Successful structured output contains a `todo` object matching
+the public `TodoItemDto`.
 
-## Results and errors
+An invalid GUID produces `INVALID_ARGUMENT`.
+A valid GUID that does not identify an existing todo produces
+`TODO_NOT_FOUND`.
 
-Successful results are available in `structuredContent`. The SDK also provides a text representation.
+## Results and Errors
 
-Todo objects include ID, title, description, user ID, priority, completion status, timestamps, and version. Priorities are serialized as strings.
+Successful results are available in `structuredContent`.
+The SDK also provides a text representation.
 
-Tool errors use `isError=true` and a text message:
+Todo objects include the following public properties:
 
-- `TODO_NOT_FOUND`: no todo exists with the supplied valid ID.
-- `INVALID_ARGUMENT`: an invalid GUID or empty user filter was supplied.
+| Property | Description |
+|---|---|
+| `id` | Unique todo identifier |
+| `title` | Todo title |
+| `description` | Optional description |
+| `userId` | Optional user identifier |
+| `priority` | `Low`, `Normal` or `High` |
+| `isCompleted` | Completion state |
+| `createdAtUtc` | UTC creation timestamp |
+| `dueAtUtc` | Optional UTC due date |
+| `completedAtUtc` | Optional UTC completion timestamp |
+| `version` | Current optimistic concurrency version |
 
-The SDK may prepend context to error messages. Error identifiers are contained in the text; they are not separate structured error-code fields.
+Tool errors use `isError=true` and a text message.
 
-Missing required arguments and incompatible argument types are rejected by the SDK. Clients must handle protocol-level errors as well as tool errors.
+| Error identifier | Meaning |
+|---|---|
+| `INVALID_ARGUMENT` | Invalid GUID or empty user filter. |
+| `TODO_NOT_FOUND` | No todo exists with the supplied valid ID. |
 
-## Basic verification
+The SDK may prepend context to error messages. Error identifiers
+are part of the text, not separate structured error-code fields.
 
-The following scenarios were manually checked during implementation:
+Missing required arguments and incompatible argument types
+are rejected by the SDK. Clients must handle protocol-level
+errors as well as tool errors.
 
-- Discovery of exactly `list_todos` and `get_todo`.
-- Listing without filters.
-- Completion filtering.
-- User filtering and combined filtering.
-- Successful empty results.
-- Retrieval of an existing todo.
-- Nonexistent and malformed IDs.
-- Rejection of whitespace-only user IDs.
-- Preservation of all public todo fields and versions after tool calls.
-- A healthy API with `/mcp` returning 404 in Production, even when enabled.
-- A healthy API with `/mcp` returning 404 in Development when disabled.
+## Running the MCP Server
 
-Extended MCP client integration tests are covered by T3-15. Inspector and AI-client verification are documented in [Manual verification with MCP Inspector and Claude Code](#manual-verification-with-mcp-inspector-and-claude-code).
+### Prerequisites
 
-## Manual verification with MCP Inspector and Claude Code
+- .NET 10 SDK.
+- Node.js and npm for MCP Inspector.
+- Claude Code and an authenticated Claude account when using
+  the Claude Code client.
+
+### Start the API
+
+Run the following PowerShell commands from the repository root:
+
+```powershell
+$storageDir = Join-Path $env:TEMP ("zerovp-mcp-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Force $storageDir | Out-Null
+
+dotnet run --project src/UAI.ZeroVP.API --no-launch-profile -- `
+    --environment Development `
+    --urls http://127.0.0.1:5258 `
+    --Mcp:Enabled=true `
+    --TodoStorage:FilePath="$storageDir\todos.json" `
+    --TodoStorage:SeedSampleData=false
+```
+
+The application uses a separate temporary JSON storage file.
+Existing development data is not used.
+
+Keep the API terminal open while connecting MCP clients.
+
+From a second terminal, verify API availability:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:5258/health
+```
+
+Expected response:
+
+```text
+Healthy
+```
+
+If port 5258 is already in use, stop the previous application
+instance before continuing.
+
+### Prepare Example Data
+
+Create one sample todo through the REST API:
+
+```powershell
+$body = @{
+    title = "MCP documentation example"
+    description = "Read-only MCP verification"
+    userId = "mcp-demo"
+    priority = "Normal"
+}
+
+$todo = Invoke-RestMethod `
+    -Method Post `
+    -Uri "http://127.0.0.1:5258/api/todos" `
+    -ContentType "application/json" `
+    -Body ($body | ConvertTo-Json)
+
+$todo.id
+```
+
+Keep the returned ID for the `get_todo` example.
+
+The sample is created through REST because the MCP server
+does not expose write operations.
+
+## Connecting MCP Clients
+
+### Connection Settings
+
+| Setting | Value |
+|---|---|
+| Server name | `zerovp-local` |
+| URL | `http://127.0.0.1:5258/mcp` |
+| Transport | Streamable HTTP |
+| Authentication | None |
+
+Clients handle protocol initialization and HTTP headers
+automatically.
+
+### MCP Inspector
+
+Start the previously verified Inspector version in a separate
+terminal:
+
+```powershell
+npx.cmd @modelcontextprotocol/inspector@2.14.0
+```
+
+1. Open the Inspector web interface.
+2. Disable or remove public example servers.
+3. Select **Add Servers**.
+4. Configure the server using the connection settings above.
+5. Enable the server and verify the **Connected** status.
+6. Open **Tools** and verify that exactly `list_todos` and
+   `get_todo` are available.
+7. Select a tool and provide its arguments using **Edit as JSON**.
+
+Use `npx` instead of `npx.cmd` on platforms where the Windows
+command wrapper is not required.
+
+### Claude Code
+
+If Claude Code is not already installed, install it using npm:
+
+```powershell
+npm.cmd install -g --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code
+```
+
+Use a separate temporary client directory to avoid giving the
+AI client access to the repository through its working directory.
+
+```powershell
+$clientDir = Join-Path $env:TEMP ("zerovp-mcp-client-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Force $clientDir | Out-Null
+Set-Location $clientDir
+
+claude.cmd mcp add --transport http --scope local zerovp-local http://127.0.0.1:5258/mcp
+
+claude.cmd mcp list
+claude.cmd
+```
+
+The registered server should report a connected status.
+
+Inside Claude Code, use `/mcp` to inspect the available tools.
+
+Example prompt:
+
+```text
+Using the zerovp-local MCP server, list all incomplete todos
+assigned to mcp-demo.
+```
+
+The client should invoke `list_todos` with the appropriate filters
+and report the sample todo created earlier.
+
+## Example Tool Call
+
+Call `list_todos` using the following arguments:
+
+```json
+{
+  "isCompleted": false,
+  "userId": "mcp-demo"
+}
+```
+
+Example structured result:
+
+```json
+{
+  "todos": [
+    {
+      "id": "bedc61b3-d8f5-4b69-80d3-e17ee16b7062",
+      "title": "MCP documentation example",
+      "description": "Read-only MCP verification",
+      "userId": "mcp-demo",
+      "priority": "Normal",
+      "isCompleted": false,
+      "createdAtUtc": "2026-12-01T10:00:00+00:00",
+      "dueAtUtc": null,
+      "completedAtUtc": null,
+      "version": 1
+    }
+  ]
+}
+```
+
+The identifier and creation timestamp are illustrative.
+The actual values are generated by the API.
+
+To retrieve the same todo, call `get_todo` with the actual
+identifier returned by `list_todos`.
+
+## Shutdown and Cleanup
+
+1. Exit Claude Code using `/exit`.
+2. Remove the local server registration from the client directory:
+
+   ```powershell
+   claude.cmd mcp remove --scope local zerovp-local
+   ```
+
+3. Stop MCP Inspector using Ctrl+C.
+4. Stop the API using Ctrl+C.
+5. Delete only the temporary storage directory created during
+   startup and the temporary client directory, if used.
+
+Do not delete existing development storage.
+
+## Limitations
+
+- MCP provides read-only access.
+- Authentication and authorization are not implemented.
+- Resources and prompts are not exposed.
+- All matching todos are returned without pagination.
+- AI clients may transmit tool results to their model provider.
+  Use only test data.
+- Nullable schema fields may produce portability warnings
+  in MCP Inspector.
+
+## Verification
+
+Automated MCP protocol and endpoint availability tests are
+included in the existing xUnit test suite.
+
+Run the MCP-related tests:
+
+```powershell
+dotnet test UAI.ZeroVP.sln --configuration Release --filter "FullyQualifiedName~Mcp"
+```
+
+The detailed historical verification from T3-16, including
+Inspector and Claude Code scenarios, storage integrity checks
+and supporting evidence, is preserved in
+[Appendix A](#appendix-a--manual-verification-with-mcp-inspector-and-claude-code).
+
+## Appendix A – Manual Verification with MCP Inspector and Claude Code
 
 Automated protocol coverage is provided by the MCP integration tests (T3-15). This section records a manual, reproducible verification of client setup and practical usability with MCP Inspector and one AI client.
 
