@@ -97,7 +97,7 @@ The `LoadTest` environment uses `InMemoryTodoRepository` for performance-oriente
 
 | Method | Route | Description |
 | --- | --- | --- |
-| `GET` | `/api/todos` | List todos; optional `?isCompleted=true` or `false` and `?userId=` filters |
+| `GET` | `/api/todos` | List todos; optional `?isCompleted=true` or `false`, `?userId=` and `?priority=Low\|Normal\|High` filters |
 | `GET` | `/api/todos/{id}` | Get a todo by ID |
 | `POST` | `/api/todos` | Create a todo (`201 Created`, `Location` header) |
 | `POST` | `/api/todos/repeat` | Create a weekly series of independent todos |

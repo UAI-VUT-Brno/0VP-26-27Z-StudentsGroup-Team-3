@@ -214,6 +214,25 @@ The `userId` field is included in every todo response (`null` when not assigned)
   and are returned when no `userId` filter is applied.
 - Existing JSON storage files without the `userId` field load without migration.
 
+## Priority Filtering
+
+`GET /api/todos` accepts an optional `priority` query parameter with the values
+`Low`, `Normal` and `High`:
+
+| Request | Result |
+|---|---|
+| `GET /api/todos?priority=High` | Only high-priority todos |
+| `GET /api/todos?priority=High&isCompleted=false` | Open high-priority todos |
+| `GET /api/todos?priority=High&userId=karel&isCompleted=false` | Open high-priority todos of user `karel` |
+
+- Omitting `priority` returns todos of all priorities, as before.
+- `priority` can be combined with `isCompleted` and `userId`; all supplied filters must match.
+- If no todo matches, the response is `200 OK` with an empty array.
+- The order of the results is unchanged (priority descending, then creation date).
+- An invalid value, for example `priority=Urgent`, returns `400 Bad Request` with
+  `ValidationProblemDetails` (content type `application/json`) and a validation
+  error for `priority`.
+
 ## Optimistic Concurrency Control
 
 Updates via `PUT /api/todos/{id}` require optimistic concurrency control to prevent lost updates across multiple clients and instances:
@@ -234,7 +253,7 @@ The API provides standardized RFC 9457 `ProblemDetails` and `ValidationProblemDe
 - **Unknown Parameters and Fields:** Extra query parameters or unexpected JSON properties in request bodies are ignored and not persisted. Known fields continue to be strictly validated.
 - **State Isolation:** Rejected requests do not modify stored items or increment version counters.
 - **Malformed IDs:** Todo ID routes use the `{id:guid}` constraint. An incorrectly formatted GUID does not match the route and returns `404 Not Found`.
-- **Invalid Query Values:** Invalid values of known typed query parameters, such as `isCompleted=not-a-boolean`, return `400 Bad Request` with validation errors.
+- **Invalid Query Values:** Invalid values of known typed query parameters, such as `isCompleted=not-a-boolean` or `priority=Urgent`, return `400 Bad Request` with validation errors.
 - **Required Fields:** Unknown JSON properties do not bypass required-field validation.
 
 ## Regenerating the OpenAPI Specification

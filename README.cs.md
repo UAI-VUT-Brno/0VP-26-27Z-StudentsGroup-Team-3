@@ -98,7 +98,7 @@ Prostředí `LoadTest` používá `InMemoryTodoRepository` pro výkonnostní HTT
 
 | Metoda | Cesta | Popis |
 | --- | --- | --- |
-| `GET` | `/api/todos` | Seznam úkolů; volitelné filtry `?isCompleted=true` nebo `false` a `?userId=` |
+| `GET` | `/api/todos` | Seznam úkolů; volitelné filtry `?isCompleted=true` nebo `false`, `?userId=` a `?priority=Low\|Normal\|High` |
 | `GET` | `/api/todos/{id}` | Detail úkolu |
 | `POST` | `/api/todos` | Vytvoření úkolu (`201 Created`, hlavička `Location`) |
 | `POST` | `/api/todos/repeat` | Vytvoření týdenní řady samostatných úkolů |
