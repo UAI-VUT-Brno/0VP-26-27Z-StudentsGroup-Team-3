@@ -156,9 +156,32 @@ errors as well as tool errors.
 ### Prerequisites
 
 - .NET 10 SDK.
-- Node.js and npm for MCP Inspector.
+- Node.js LTS and npm for MCP Inspector.
 - Claude Code and an authenticated Claude account when using
   the Claude Code client.
+
+On Windows, install Node.js LTS if it is not already available:
+
+```powershell
+winget install --id OpenJS.NodeJS.LTS --exact
+```
+
+After installation, restart the terminal or refresh its PATH:
+
+```powershell
+$env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
+```
+
+Verify the installation:
+
+```powershell
+node --version
+npm.cmd --version
+npx.cmd --version
+```
+
+If multiple terminals are already open, refresh PATH in each
+terminal that needs Node.js or npm.
 
 ### Start the API
 
@@ -263,6 +286,20 @@ If Claude Code is not already installed, install it using npm:
 
 ```powershell
 npm.cmd install -g --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code
+```
+
+Verify that Claude Code is available:
+
+```powershell
+claude.cmd --version
+```
+
+If the command is not recognized after installation, refresh PATH
+as described in the prerequisites section. If necessary, append
+the global npm package directory:
+
+```powershell
+$env:Path += ";" + (npm.cmd prefix -g)
 ```
 
 Use a separate temporary client directory to avoid giving the
@@ -373,6 +410,47 @@ The detailed historical verification from T3-16, including
 Inspector and Claude Code scenarios, storage integrity checks
 and supporting evidence, is preserved in
 [Appendix A](#appendix-a--manual-verification-with-mcp-inspector-and-claude-code).
+
+### Documentation Verification (T3-28)
+
+The updated setup instructions were manually verified on
+2026-12-01 on Windows using PowerShell.
+
+| Component | Version |
+|---|---|
+| Node.js | 26.14.0 |
+| npm / npx | 11.21.3 |
+| MCP Inspector | 2.14.0 |
+| MCP protocol | 2025-11-25 |
+| Claude Code | 2.1.333 |
+| Claude model | Opus 5.5 |
+
+| Scenario | Result |
+|---|---|
+| API startup with isolated temporary storage | Pass |
+| Health check | Pass |
+| Sample todo creation through REST | Pass |
+| MCP Inspector connection | Pass |
+| Discovery of both MCP tools | Pass |
+| `list_todos` with combined filters | Pass |
+| `get_todo` with the returned identifier | Pass |
+| Claude Code MCP connection | Pass |
+| Claude Code example prompt | Pass |
+
+Both Inspector tools returned data matching the REST API response,
+including the original todo identifier and version.
+
+Claude Code successfully called the local MCP server and returned
+the expected sample todo.
+
+During verification, missing Node.js and outdated terminal PATH
+values were identified as setup obstacles. Installation and PATH
+refresh instructions were added to this document.
+
+No MCP server implementation changes were required.
+
+Independent verification by another team member remains pending
+as part of the T3-28 review.
 
 ## Appendix A – Manual Verification with MCP Inspector and Claude Code
 
