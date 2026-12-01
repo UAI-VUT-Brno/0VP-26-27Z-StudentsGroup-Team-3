@@ -62,6 +62,7 @@ Returns all todos matching the supplied optional filters.
 |---|---|---|---|
 | `isCompleted` | boolean or null | No | Omit or use null to include both completion states. |
 | `userId` | string or null | No | Omit or use null to include all users and unassigned todos. |
+| `priority` | string or null | No | `Low`, `Normal` or `High`, case-insensitive. Omit or use null to include all priorities. |
 
 User identifiers are trimmed and matched exactly, with case
 sensitivity.
@@ -69,7 +70,13 @@ sensitivity.
 Unlike the REST API, this tool rejects empty or whitespace-only
 user identifiers with `INVALID_ARGUMENT`.
 
-When both filters are supplied, todos must match both.
+Priority values are trimmed and matched case-insensitively against
+the names `Low`, `Normal` and `High`. Any other value, including
+empty or whitespace-only strings, numbers as text such as `"1"`
+and combined values such as `"Low,High"`, is rejected with
+`INVALID_ARGUMENT`.
+
+When several filters are supplied, todos must match all of them.
 
 Example arguments:
 
@@ -77,6 +84,17 @@ Example arguments:
 {
   "isCompleted": false,
   "userId": "user-a"
+}
+```
+
+Example arguments with a priority filter, returning only incomplete
+high-priority todos of `user-a`:
+
+```json
+{
+  "isCompleted": false,
+  "userId": "user-a",
+  "priority": "High"
 }
 ```
 
@@ -141,7 +159,7 @@ Tool errors use `isError=true` and a text message.
 
 | Error identifier | Meaning |
 |---|---|
-| `INVALID_ARGUMENT` | Invalid GUID or empty user filter. |
+| `INVALID_ARGUMENT` | Invalid GUID, empty user filter or unknown priority. |
 | `TODO_NOT_FOUND` | No todo exists with the supplied valid ID. |
 
 The SDK may prepend context to error messages. Error identifiers
