@@ -86,6 +86,7 @@ else
 builder.Services.AddHealthChecks();
 
 // OpenAPI document generator (.NET 10 Microsoft.AspNetCore.OpenApi).
+// OpenAPI document generator (.NET 10 Microsoft.AspNetCore.OpenApi).
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer((document, context, cancellationToken) =>
@@ -98,6 +99,48 @@ builder.Services.AddOpenApi(options =>
                           "Supports persistent JSON storage, shared access " +
                           "across multiple API instances, and optimistic concurrency."
         };
+
+        // Health checks are not discovered automatically by API Explorer.
+        var healthPath = new OpenApiPathItem();
+
+        healthPath.AddOperation(HttpMethod.Get, new OpenApiOperation
+        {
+            Summary = "Checks API availability.",
+            Description = "Returns the current health status of the API instance.",
+            Responses = new OpenApiResponses
+            {
+                ["200"] = new OpenApiResponse
+                {
+                    Description = "The API is healthy or degraded.",
+                    Content = new Dictionary<string, OpenApiMediaType>
+                    {
+                        ["text/plain"] = new OpenApiMediaType
+                        {
+                            Schema = new OpenApiSchema
+                            {
+                                Type = JsonSchemaType.String
+                            }
+                        }
+                    }
+                },
+                ["503"] = new OpenApiResponse
+                {
+                    Description = "The API is unhealthy.",
+                    Content = new Dictionary<string, OpenApiMediaType>
+                    {
+                        ["text/plain"] = new OpenApiMediaType
+                        {
+                            Schema = new OpenApiSchema
+                            {
+                                Type = JsonSchemaType.String
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        document.Paths["/health"] = healthPath;
 
         return Task.CompletedTask;
     });
