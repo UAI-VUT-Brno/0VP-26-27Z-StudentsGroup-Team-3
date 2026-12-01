@@ -8,6 +8,7 @@ This document records the comprehensive code audit of OVP-T3-32: the reviewed sc
 |---|---|
 | Baseline | Branch `refactor/t3-31-dotnet-abstractions` at `66916d7` (OVP-T3-31, PR #85), based on `main` at `2031e28` |
 | Baseline verification | Release build without warnings, 163 / 163 tests passed |
+| Final verification | After synchronization with `main` at `54c5b98` (OVP-T3-31 merged); see section 7 |
 | Reviewed | All 21 production source files in `UAI.ZeroVP.DTO`, `UAI.ZeroVP.Data` and `UAI.ZeroVP.API`, `Program.cs` configuration, `appsettings.json`, the test project and the related documentation |
 
 The audit followed the methodology of the issue:
@@ -19,7 +20,7 @@ The audit followed the methodology of the issue:
 5. Implement corrections in separate, reviewable commits with regression tests.
 6. Justify every finding that is not corrected.
 
-Standard .NET abstractions were reviewed in OVP-T3-31 (`docs/dotnet-abstractions.md`). Its deferred items D1 and D2 are resolved or justified here (A05, A11).
+Standard .NET abstractions were reviewed in OVP-T3-31 (`docs/dotnet-abstractions.md`). Its deferred items D1 and D2 are resolved or justified here (A05, A11). Its mandatory item D3 (blocking constructs in the JSON repository) is recorded as A09 and deferred to the follow-up issue.
 
 Severity levels follow the issue: **Critical**, **High**, **Medium**, **Low** and **Informational**.
 
@@ -37,7 +38,7 @@ No critical or high-severity findings were identified. The layering, dependency 
 | A06 | Low | Security / logging | Todo titles are written to log files | **Fixed** |
 | A07 | Medium | Contracts | Error responses are served as `application/json` instead of `application/problem+json` | Justified; follow-up issue proposed |
 | A08 | Medium | Contracts | Regular todos cannot get a due date, and the "full update" documentation does not cover `dueAtUtc` | Justified; follow-up issue proposed |
-| A09 | Low | Concurrency | Blocking waits and synchronous I/O inside asynchronous repository methods | Justified |
+| A09 | Medium | Concurrency | Blocking waits (`Thread.Sleep`) and synchronous I/O inside asynchronous repository methods | **Mandatory fix, deferred** to the follow-up issue (OVP-T3-31, D3) |
 | A10 | Low | Reliability | Any `IOException` while acquiring the file lock is retried for 10 seconds | Justified |
 | A11 | Informational | Concurrency | The static `FileLock` is shared by all JSON repository instances | Justified |
 | A12 | Informational | Implementation quality | `ExecuteWrite` restores the in-memory snapshot although the next operation reloads the file | Justified |
@@ -111,9 +112,12 @@ No critical or high-severity findings were identified. The layering, dependency 
 - **Evidence:** `TodoItemDto` exposes `dueAtUtc`, but only recurring todos can set it. `PUT` is documented as a full update in which omitted properties are overwritten with default values, yet `dueAtUtc` is not part of the request and is preserved.
 - **Reason for not correcting:** adding `dueAtUtc` to the create and update requests is a contract change that needs approval. Correcting only the wording changes the XML documentation and therefore `docs/openapi.json`; both belong in the same follow-up issue so the contract is changed once.
 
-### A09 – Blocking waits inside asynchronous methods (Low)
+### A09 – Blocking waits inside asynchronous methods (Medium, mandatory fix deferred)
 
-The JSON repository performs file I/O synchronously and waits for the cross-process lock with `Thread.Sleep(50)` for up to 10 seconds (`JsonFileTodoRepository.cs:84`), then returns completed tasks. Under heavy contention between instances, this blocks thread-pool threads. .NET has no awaitable cross-process file lock, and the expected load of the application is small. The decision is documented in OVP-T3-31 (R7). A redesign would only be justified together with a different storage backend.
+- **Location:** `src/UAI.ZeroVP.Data/Json/JsonFileTodoRepository.cs:82–84` (`AcquireCrossProcessLock`) and the synchronous file I/O in `ReloadFromFile` and `PersistToFile`.
+- **Evidence:** the JSON repository waits for the cross-process lock with `Thread.Sleep(50)` for up to 10 seconds, performs file I/O synchronously and returns completed tasks. Under contention between instances, this blocks thread-pool threads.
+- **Classification:** blocking constructs such as `Thread.Sleep` inside asynchronous code are not accepted in this project. This is therefore a required correction, not a retained design decision, as classified in OVP-T3-31 (`docs/dotnet-abstractions.md`, D3).
+- **Deferral:** the correction requires an asynchronous refactoring of the storage layer (an awaitable in-process lock such as `SemaphoreSlim`, `Task.Delay` while waiting for the cross-process lock, asynchronous file I/O, and initialization on the first operation instead of in the constructor). It is explicitly deferred to the follow-up issue that consolidates the remaining findings of this audit with the results of the independent audits (section 8), so that this pull request keeps its reviewed scope.
 
 ### A10 – Broad retry on `IOException` (Low)
 
@@ -181,7 +185,7 @@ Optional request parameters and filters (`isCompleted`, `userId`, `priority` in 
 | Check | Result |
 |---|---|
 | Release build | Passed, 0 warnings |
-| Automated tests | All passed (163 at the baseline plus 10 new test cases) |
+| Automated tests | 172 / 172 passed after synchronization with `main` (162 on `main` plus 10 new test cases) |
 | `docs/openapi.json` | Unchanged; `OpenApiContractTests` passed |
 | `git diff --check` | Passed |
 
@@ -189,5 +193,8 @@ New test cases: 2 in `TodosControllerTests`, 2 in `TodoMapperTests` and 6 in `Js
 
 ## 8. Proposed Follow-up Issues
 
+The remaining findings are consolidated with the results of independent audits in a separate follow-up issue. From this audit, it should include:
+
 1. **Use `application/problem+json` for error responses (A07).** Remove the class-level `[Produces("application/json")]` or restrict it to success responses, regenerate `docs/openapi.json` and update the tests that assert the media type.
 2. **Due dates for regular todos (A08).** Add an optional `dueAtUtc` to the create and update requests with UTC validation, define its full-update semantics, and regenerate `docs/openapi.json`.
+3. **Asynchronous JSON storage (A09, mandatory).** Replace `Thread.Sleep` and the synchronous file I/O with an awaitable in-process lock, `Task.Delay` and asynchronous file operations, and move the storage initialization from the constructor to the first operation.
