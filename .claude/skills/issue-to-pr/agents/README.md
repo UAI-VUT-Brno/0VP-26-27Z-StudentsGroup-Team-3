@@ -17,7 +17,7 @@ The subagents are defined in `.claude/agents/`, where Claude Code loads them and
 
 ## Input and output contract
 
-Every agent receives the issue number and the run folder path from the orchestrator, reads the rules in `rules/` and its prompt in `prompts/`, and writes exactly one output file to the run folder.
+Every agent receives the issue number and the run folder path from the orchestrator, reads `SOUL.md` in the repository root and its prompt in `prompts/`, and writes exactly one output file to the run folder.
 
 | Subagent | Reads | Writes |
 |---|---|---|

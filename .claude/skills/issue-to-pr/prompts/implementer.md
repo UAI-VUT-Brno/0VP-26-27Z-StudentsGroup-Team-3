@@ -17,7 +17,7 @@ Follow **Implementation order** from the plan. If it is missing, use this order:
 3. **API** (`src/UAI.ZeroVP.API/`): `TodoMapper`, controller actions, MCP tools, `Program.cs` configuration.
 4. **Tests** (`tests/UAI.ZeroVP.Tests/`): every test from the **Tests** table of the plan.
 
-While implementing, apply these rules from `rules/` continuously:
+While implementing, apply these rules from `SOUL.md` continuously:
 
 - Controllers and MCP tools use only `ITodoRepository`; mapping goes through `TodoMapper`.
 - Updates of existing todos go through `UpdateAsync`; catch `TodoConcurrencyException` and return `VersionConflict(ex)`.
@@ -52,7 +52,7 @@ If the `dotnet` command is not available, skip the formatter and record it under
 
 ## 4. Commit
 
-Commit production code and tests separately, using the format from `rules/git-conventions.md`:
+Commit production code and tests separately, using the format from `SOUL.md` (section 7):
 
 ```text
 feat(OVP-T3-<nn>): <Imperative summary of the production change>

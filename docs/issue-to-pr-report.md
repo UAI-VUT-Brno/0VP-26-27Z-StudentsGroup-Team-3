@@ -4,7 +4,7 @@ Technical and benchmark report, team 3, course 0VP 26/27Z.
 
 ## 1. Summary
 
-`/issue-to-pr` is an agentic workflow for the UAI.ZeroVP ToDo REST API (.NET 10). Given a GitHub issue, it creates a feature branch, implements the change across the DTO, Data and API layers, writes xUnit tests, verifies the build and tests with a bounded self-healing loop, updates documentation, and opens a pull request with `gh`. It runs in Claude Code and consists only of Markdown files: one orchestrator skill, four subagents, four stage prompts and four rule files. It contains no executable code.
+`/issue-to-pr` is an agentic workflow for the UAI.ZeroVP ToDo REST API (.NET 10). Given a GitHub issue, it creates a feature branch, implements the change across the DTO, Data and API layers, writes xUnit tests, verifies the build and tests with a bounded self-healing loop, updates documentation, and opens a pull request with `gh`. It runs in Claude Code and consists only of Markdown files: one orchestrator skill, four subagents and four stage prompts, and it follows the rules in `SOUL.md` in the repository root. It contains no executable code.
 
 We compared the workflow with interactive development using GitHub Copilot in VS Code on two issues: a replica of the historical issue OVP-T3-10 and a new synthetic issue. Both unattended runs finished without human intervention and produced verified pull requests. Total time to pull request was similar to Copilot (14 min 20 s vs. 15 min on B1, 10 min 35 s vs. about 10 min on B2), but the agent wrote far more tests (29 vs. 3 and 20 vs. 6 new test cases) and scored higher on our code quality checklist, which measures how the code is written. Functional completeness is a separate result: on B1, the agent interpreted one requirement too narrowly, as discussed in section 6.
 
@@ -32,9 +32,11 @@ The workflow runs in **Claude Code** in `auto` permission mode. Claude Code disc
 | QA & Self-Healing agent | `.claude/agents/issue-to-pr-qa.md` | Builds, tests, diagnoses and repairs failures |
 | Release & PR agent | `.claude/agents/issue-to-pr-release.md` | Creates the branch, updates documentation, commits the rest, pushes and opens the pull request |
 | Prompt library | `.claude/skills/issue-to-pr/prompts/` | Detailed method and output format for each stage |
-| Rules | `.claude/skills/issue-to-pr/rules/` | Architecture, domain, code style and git conventions of this repository |
+| Rules | `SOUL.md` (repository root) | Agent identity, architecture, domain, coding, test and git rules and agent boundaries |
 
-The pack has 17 files with about 1,300 lines in total.
+The pack has 12 files with about 1,000 lines, plus `SOUL.md` with about 340 lines in the repository root.
+
+> **Historical (benchmark, OVP-T3-17 to OVP-T3-23):** before OVP-T3-24, the pack had 17 files with about 1,300 lines, including four rule files in `.claude/skills/issue-to-pr/rules/` (see section 3.1).
 
 ### 2.3 Stages and data flow
 
@@ -72,14 +74,18 @@ The implementer is deliberately not allowed to build or test. If it could, it wo
 
 ### 3.1 Grounding in repository rules
 
-Generic instructions such as "write clean code" do not tell an agent where code belongs in this repository. The four rule files therefore describe the project concretely and point to real files:
+Generic instructions such as "write clean code" do not tell an agent where code belongs in this repository. `SOUL.md` in the repository root therefore describes the project concretely and points to real files:
 
-- **`architecture.md`:** project dependencies, a table of where each kind of change belongs (with an existing example for each), the rule that both `ITodoRepository` implementations must change together, and documented exceptions such as `TodosController.Repeat()`.
-- **`domain.md`:** optimistic concurrency, including a table of which operations take a client-supplied `version`, ProblemDetails helpers, validation limits and which documentation to update for each kind of contract change.
-- **`code-style.md`:** `.editorconfig` rules (UTF-8 with BOM for C#), C# conventions, test locations and naming, and the verification commands.
-- **`git-conventions.md`:** branch names, Conventional Commits with the task ID as scope, pull request template and forbidden operations.
+- **Sections 1–2:** identity of the agents, their principles and the precedence of rules.
+- **Section 3 (architecture):** project dependencies, a table of where each kind of change belongs (with an existing example for each), the rule that both `ITodoRepository` implementations must change together, and documented exceptions such as `TodosController.Repeat()`.
+- **Section 4 (domain):** optimistic concurrency, including a table of which operations take a client-supplied `version`, ProblemDetails helpers, validation limits and which documentation to update for each kind of contract change.
+- **Sections 5–6 (coding and tests):** `.editorconfig` rules (UTF-8 with BOM for C#), C# conventions, test locations and naming, and the verification commands.
+- **Section 7 (git):** branch names, Conventional Commits with the task ID as scope and the pull request template.
+- **Section 8 (boundaries):** permissions of each agent, forbidden operations and review boundaries.
 
-Every subagent must read all four rule files before acting. A missing file stops the workflow.
+The orchestrator and every subagent read `SOUL.md` before acting. If it is missing, the workflow stops.
+
+> **Historical (benchmark, OVP-T3-17 to OVP-T3-23):** until OVP-T3-24, the same rules were split into four files in `.claude/skills/issue-to-pr/rules/` (`architecture.md`, `domain.md`, `code-style.md`, `git-conventions.md`), and every subagent had to read all four before acting; a missing file stopped the workflow. The benchmark runs in section 5 used these four files, so references to them in the benchmark results and evidence describe that state.
 
 ### 3.2 Role prompts and stage prompts
 
@@ -116,7 +122,7 @@ Two details came from observing real runs on a Czech Windows system:
 | Situation | Behavior |
 |---|---|
 | Invalid input, closed issue, unknown `--base` branch | Stop before any change, with a usage message |
-| Missing rule file | Stop before stage 1 |
+| Missing `SOUL.md` | Stop before stage 1 |
 | Dirty working tree or existing branch | Stage 1 fails; nothing is created |
 | Ambiguous issue | Planner chooses the least invasive, backward-compatible interpretation and records it under **Assumptions** |
 | Unsafe or contradictory issue | Planner returns `Status: blocked`; the workflow stops |
@@ -193,7 +199,7 @@ The agent lost no points on the checklist. This does not mean that it fully impl
 
 ### 6.1 Observed in the benchmark
 
-- **Narrowed requirement (B1).** The agent did not add `userId` to `POST /api/todos/repeat`, although the issue asks for it in "creation/update contracts" and both the reference solution and Copilot include it. This was not an oversight: the planner recorded it as an explicit assumption (A7), interpreting the contracts as `POST` and `PUT` only, to change the least behavior and to avoid touching the `Repeat()` exception described in `rules/architecture.md`. A rule written to prevent unnecessary refactoring thus pushed the planner towards an interpretation that was too narrow. Implementation and QA then followed the plan, and all tests passed because no test required the missing field. This shows the main limit of the self-healing loop: it verifies the plan, not the issue.
+- **Narrowed requirement (B1).** The agent did not add `userId` to `POST /api/todos/repeat`, although the issue asks for it in "creation/update contracts" and both the reference solution and Copilot include it. This was not an oversight: the planner recorded it as an explicit assumption (A7), interpreting the contracts as `POST` and `PUT` only, to change the least behavior and to avoid touching the `Repeat()` exception described in `rules/architecture.md` (now `SOUL.md`, section 3). A rule written to prevent unnecessary refactoring thus pushed the planner towards an interpretation that was too narrow. Implementation and QA then followed the plan, and all tests passed because no test required the missing field. This shows the main limit of the self-healing loop: it verifies the plan, not the issue.
 - **Repairing a test instead of code (B1).** A new test expected `application/problem+json`, but the controller's existing `[Produces("application/json")]` returns `application/json` for all errors. The QA agent analyzed this, decided that the test was wrong, and documented why changing the shared attribute would affect every existing endpoint. The decision was correct, but it relies on the model's judgment of which side is wrong.
 - **Pull request footer.** Claude Code appended a "Generated with Claude Code" line to both pull request descriptions, although the template in `prompts/pr-generator.md` does not contain it. Built-in behavior of the runtime can override prompt templates.
 - **Input dependency of Copilot.** Without the issue text, Copilot produced plausible but wrong code with passing tests. The agent avoids this by fetching the issue itself with `gh issue view`.

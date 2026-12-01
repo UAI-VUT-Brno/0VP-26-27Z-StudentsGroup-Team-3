@@ -61,27 +61,29 @@ Create the run folder `.issue-to-pr/<number>/` in the repository root (ignored b
 
 ## 3. Rules
 
-The workflow is grounded in these rule files in `rules/`:
+The workflow is grounded in `SOUL.md` in the repository root, the single source of truth for all project agents:
 
-| File | Content |
+| Section | Content |
 |---|---|
-| `rules/architecture.md` | Layered structure, where code belongs, layer rules |
-| `rules/domain.md` | Optimistic concurrency, error responses, validation, documentation updates |
-| `rules/code-style.md` | Formatting, C# conventions, tests, verification commands |
-| `rules/git-conventions.md` | Task ID, branch names, commits, pull requests, forbidden operations |
+| 1–2 | Identity of the agents, principles and precedence |
+| 3 | Architecture: layered structure, where code belongs, layer rules |
+| 4 | Domain rules: optimistic concurrency, error responses, validation, documentation updates |
+| 5–6 | Coding conventions, tests and verification commands |
+| 7 | Git conventions: task ID, branch names, commits, pull requests |
+| 8 | Boundaries: permissions, forbidden operations, review boundaries |
 
-- Read all four files after ingestion. If any of them is missing, stop before stage 1 and report which one.
-- Derive the task ID (`OVP-T3-<nn>`) and the branch name from the issue title as defined in `rules/git-conventions.md`, and record both in the run folder.
-- Pass the paths of the rule files to every subagent and instruct it to read them before acting. Rules take precedence over the subagent's own assumptions; only an explicit requirement in the issue may override them.
+- Read `SOUL.md` after ingestion. If it is missing, stop before stage 1 and report it.
+- Derive the task ID (`OVP-T3-<nn>`) and the branch name from the issue title as defined in `SOUL.md` (section 7), and record both in the run folder.
+- Instruct every subagent to read `SOUL.md` before acting. Its rules take precedence over the subagent's own assumptions; only an explicit requirement in the issue may override a rule in sections 3–7, and nothing overrides the boundaries in section 8.
 
 ## 4. Dry run
 
-If `--dry-run` is present, stop after reading the rules and reply with:
+If `--dry-run` is present, stop after reading `SOUL.md` and reply with:
 
 - the parsed issue number and title,
 - the derived task ID and branch name,
 - the base branch: the `--base` value, or the repository default branch,
-- the rule files found, and any that are missing,
+- whether `SOUL.md` was found,
 - the stages that would run and the subagent assigned to each,
 - the result of the working-tree check (`git status --porcelain`), without changing anything.
 
@@ -95,14 +97,14 @@ Run the stages in this order. Pass each subagent the issue number and the run fo
 
 | # | Stage | Subagent | Output in `.issue-to-pr/<number>/` |
 |---|---|---|---|
-| 1 | Prepare: check a clean working tree, determine the base branch, create the feature branch named per `rules/git-conventions.md` | `issue-to-pr-release` | `branch.md` |
+| 1 | Prepare: check a clean working tree, determine the base branch, create the feature branch named per `SOUL.md` (section 7) | `issue-to-pr-release` | `branch.md` |
 | 2 | Plan: analyze the issue and the repository, list affected files | `issue-to-pr-planner` | `plan.md` |
 | 3 | Implement: change code in `src/` and tests in `tests/`, commit | `issue-to-pr-implementer` | `implementation.md` |
 | 4 | Verify: build and test with self-healing, at most 4 attempts; list every file changed by repairs | `issue-to-pr-qa` | `qa-report.md` |
 | 5 | Document: update `docs/` and `README.md` if contracts or configuration changed; list every changed file | `issue-to-pr-release` | `docs.md` |
 | 6 | Publish: commit remaining verified changes, validate the full branch diff, push, create the pull request | `issue-to-pr-release` | `pr.md` |
 
-All subagents follow the rules in `rules/` and use the stage prompts in `prompts/`. Their roles and tool permissions are described in `agents/`.
+All subagents follow `SOUL.md` and use the stage prompts in `prompts/`. Their roles and tool permissions are described in `agents/`.
 
 Stage 1 determines the base branch: the `--base` value if it was given, otherwise the repository default branch (`gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`). It records the base in `branch.md`. All later stages, including the pull request target, use this recorded value; never assume `main`.
 
@@ -129,11 +131,11 @@ Run these steps in order. If a step before the push fails, stop without pushing 
 
 1. **Confirm verification.** `qa-report.md` must report that the build and all tests passed.
 2. **Check the working tree.** Run `git status --porcelain`. Every changed or new file must be listed in `qa-report.md` or `docs.md`. If any other file is changed or untracked, stop and report it; do not commit it.
-3. **Commit remaining changes.** Stage only the listed files, by explicit path; never use `git add -A` or `git add .`. Commit QA repairs and documentation separately, using the commit format from `rules/git-conventions.md`, for example `fix(OVP-T3-<nn>): ...` and `docs(OVP-T3-<nn>): ...`. Before each commit, run `git diff --cached --check`.
+3. **Commit remaining changes.** Stage only the listed files, by explicit path; never use `git add -A` or `git add .`. Commit QA repairs and documentation separately, using the commit format from `SOUL.md` (section 7), for example `fix(OVP-T3-<nn>): ...` and `docs(OVP-T3-<nn>): ...`. Before each commit, run `git diff --cached --check`.
 4. **Confirm a clean working tree.** `git status --porcelain` must be empty and `git diff --check` must pass. Files in `.issue-to-pr/` are ignored by git and are never committed.
 5. **Validate the full branch diff.** Run `git fetch origin <base>` and `git diff --check origin/<base>...HEAD`. This checks every commit of the branch, not only pending changes.
 6. **Push.** `git push -u origin <branch>`.
-7. **Create the pull request.** `gh pr create --base <base> --head <branch> --title "<title>" --body-file <file>`, with the title and body defined in `rules/git-conventions.md`. Record the URL in `pr.md`.
+7. **Create the pull request.** `gh pr create --base <base> --head <branch> --title "<title>" --body-file <file>`, with the title and body defined in `SOUL.md` (section 7). Record the URL in `pr.md`.
 
 Never merge the pull request.
 
@@ -142,7 +144,7 @@ Never merge the pull request.
 Stop the workflow and report the reason if:
 
 - the input is invalid or the issue cannot be used (sections 1 and 2),
-- a rule file is missing (section 3),
+- `SOUL.md` is missing (section 3),
 - the working tree is not clean before stage 1,
 - a subagent is not available or does not produce its output file,
 - a stage output file does not report the required status from **Stage results**, for example `branch.md` with `Status: failed`, `plan.md` with `Status: blocked`, `implementation.md` with `Status: failed`, `qa-report.md` with `Status: failed` after at most 4 verification runs, `docs.md` with `Status: failed` or `pr.md` with `Status: failed`,

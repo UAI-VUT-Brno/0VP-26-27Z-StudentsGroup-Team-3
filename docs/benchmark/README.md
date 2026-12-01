@@ -2,6 +2,8 @@
 
 This benchmark compares the autonomous `/issue-to-pr` workflow (Approach B) with interactive development using GitHub Copilot in VS Code (Approach A) on the same two issues.
 
+The benchmark ran with the rule files in `.claude/skills/issue-to-pr/rules/` on the baseline branches; references to them below and in the evidence describe that state. Since OVP-T3-24, the same rules are in `SOUL.md` in the repository root.
+
 ## Benchmark issues
 
 | ID | Issue | Type | Base branch | Reference solution |
