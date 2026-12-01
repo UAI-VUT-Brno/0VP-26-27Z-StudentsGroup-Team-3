@@ -36,7 +36,7 @@ Check these cross-cutting rules explicitly:
 
 For every acceptance criterion that concerns code behavior, plan at least one test. For every new behavior, plan at least one success test and one failure test. Name tests `Method_Scenario_ExpectedResult` and place them according to the test table in `SOUL.md` (section 6).
 
-An acceptance criterion that concerns only documentation, for example that a file in `docs/` or `README.md` describes something, does not need an xUnit test. Verify it with an explicit manual check that names the file and what to confirm, for example `Manual check: docs/MCP.md contains the section "Limitations" describing the missing authentication`. Never invent code changes or tests only to cover such a criterion.
+An acceptance criterion that concerns only documentation, for example that a file in `docs/` or `README.md` describes something, does not need an xUnit test. Verify it with an explicit manual check that names the file and what to confirm, for example `Manual check: docs/mcp.md contains the section "Limitations" describing the missing authentication`. Never invent code changes or tests only to cover such a criterion.
 
 ### Documentation-only issues
 
