@@ -263,7 +263,7 @@ For local setup, tool contracts, and limitations, see [MCP documentation](docs/m
 
 ## Agentic workflow
 
-The `/issue-to-pr` Claude Code skill implements a GitHub issue autonomously and opens a verified pull request. See [the skill documentation](.claude/skills/issue-to-pr/README.md).
+The `/issue-to-pr` Claude Code skill implements a GitHub issue, finalizes documentation and OpenAPI before final QA, and requires independent review and a Python verification gate before publishing the exact candidate. It requires Python 3.10+, Git, GitHub CLI and .NET 10. Human approval and merge remain mandatory. See [the skill documentation](.claude/skills/issue-to-pr/README.md).
 
 The design of the workflow, its evaluation on demo issues including the C# reviewer, and its benchmark against GitHub Copilot are described in the [technical report](docs/issue-to-pr.md).
 

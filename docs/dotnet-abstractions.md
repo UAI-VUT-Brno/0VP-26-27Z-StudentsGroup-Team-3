@@ -2,7 +2,7 @@
 
 This document records the audit of OVP-T3-31: where the codebase uses custom implementations of functionality that .NET already provides, which standard interfaces and abstractions were adopted, and why the remaining custom abstractions are kept.
 
-> This is a historical record of T3-31. Subsequent JSON persistence changes are described in [T3-33 status](t3-33-status.md).
+> This is a historical record. The current JSON persistence implementation uses asynchronous file I/O and cancellable synchronization.
 
 ## 1. Scope and Method
 
@@ -119,7 +119,7 @@ A dedicated exception type lets the API translate a version conflict into `409 C
 
 - **Duplicated sample data.** `Seed` and `AddSeedItem` are identical in both repositories. This is duplicated domain data rather than framework functionality.
 - **Static file lock.** `FileLock` is static, so all JSON repository instances in a process share it, even when they use different files. This is safe but serializes unrelated storage files; whether it should be scoped per file path belongs to the concurrency review.
-- **Blocking constructs in the JSON repository (mandatory fix).** The repository retries opening the lock file with `FileShare.None` for up to ten seconds and blocks the thread with `Thread.Sleep(50)` between attempts; file I/O is synchronous and the methods return completed tasks. Blocking constructs such as `Thread.Sleep` inside asynchronous code are not accepted in this project, so this is not a retained design decision but a required correction. T3-33 replaces this behavior with an awaitable process-local gate, asynchronous file I/O, first-access initialization and one bounded cancellable delay for recognized cross-process sharing conflicts. The Windows two-process and Linux three-container verification passed; see `t3-33-status.md` for current evidence and remaining verification.
+- **Blocking constructs in the JSON repository (mandatory fix).** The repository retries opening the lock file with `FileShare.None` for up to ten seconds and blocks the thread with `Thread.Sleep(50)` between attempts; file I/O is synchronous and the methods return completed tasks. Blocking constructs such as `Thread.Sleep` inside asynchronous code are not accepted in this project, so this is not a retained design decision but a required correction. T3-33 replaces this behavior with an awaitable process-local gate, asynchronous file I/O, first-access initialization and one bounded cancellable delay for recognized cross-process sharing conflicts. The Windows two-process and Linux three-container verification passed.
 
 ## 6. Behavior and Contracts
 

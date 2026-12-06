@@ -210,5 +210,3 @@ Blocking JSON operations are corrected in T3-33 through asynchronous file I/O, f
 T3-33 extends domain validation and requires explicit ownership. It clarifies the existing PUT contract without adding a regular-todo due-date feature.
 
 REST response media types are corrected in T3-33: REST ProblemDetails responses use `application/problem+json` by default, successful JSON responses retain `application/json`, and the OpenAPI specification documents the canonical response media types. Runtime behavior, a regression test and specification consistency have been verified.
-
-See [T3-33 status](t3-33-status.md) for the implementation status, verification evidence and remaining coverage limitations.

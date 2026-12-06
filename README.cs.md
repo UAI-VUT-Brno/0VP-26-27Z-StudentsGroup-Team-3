@@ -264,7 +264,7 @@ Lokální spuštění, kontrakty nástrojů a omezení popisuje [dokumentace MCP
 
 ## Agentní workflow
 
-Skill `/issue-to-pr` pro Claude Code autonomně implementuje GitHub issue a vytvoří ověřený pull request. Podrobnosti popisuje [dokumentace skillu](.claude/skills/issue-to-pr/README.md).
+Skill `/issue-to-pr` pro Claude Code implementuje GitHub issue, dokončí dokumentaci a OpenAPI před závěrečnou QA a před publikací přesného kandidáta vyžaduje nezávislé review a kontrolní bránu v Pythonu. Vyžaduje Python 3.10+, Git, GitHub CLI a .NET 10. Schválení a merge zůstávají na člověku. Podrobnosti popisuje [dokumentace skillu](.claude/skills/issue-to-pr/README.md).
 
 Návrh workflow, jeho vyhodnocení na ukázkových issues včetně C# revieweru a srovnání s GitHub Copilotem popisuje [technická zpráva](docs/issue-to-pr.md) (v angličtině).
 

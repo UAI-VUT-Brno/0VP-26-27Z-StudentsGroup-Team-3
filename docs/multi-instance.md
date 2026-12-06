@@ -213,5 +213,3 @@ The Windows two-process test passed all seven checks on 2026-12-06, including a 
 The earlier Linux Docker three-instance test passed distinct identity, shared visibility, 60 concurrent writes with exact ID/title/owner/version checks, stale-version HTTP 409, restart persistence and physical JSON validation (65 records, 65 unique IDs). The isolated volume was removed after verification.
 
 The Windows synchronization barrier coordinates request submission but does not guarantee a particular internal repository interleaving. The named event handles used by the standalone PowerShell script are Windows-specific. The Docker test did not repeat the new synchronized race or inject a batch-write failure.
-
-See [T3-33 status](t3-33-status.md) for verification details and limitations.

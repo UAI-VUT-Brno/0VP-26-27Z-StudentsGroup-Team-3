@@ -5,15 +5,24 @@ on:
   push:
     branches:
       - main
+      - 'feat/**'
+      - 'test/**'
+      - 'docs/**'
       - 'feature/**'
       - 'fix/**'
       - 'chore/**'
   pull_request:
     branches:
       - main
+      - 'feat/**'
+      - 'test/**'
+      - 'docs/**'
       - 'feature/**'
       - 'fix/**'
       - 'chore/**'
+
+permissions:
+  contents: read
 
 jobs:
   build-and-test:
@@ -23,11 +32,21 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Set up .NET 10 SDK
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Test workflow verification gate
+        run: python -B -m unittest discover -s scripts -p test_workflow_gate.py -v
 
       - name: Restore and audit NuGet dependencies
         run: >
@@ -41,4 +60,19 @@ jobs:
         run: dotnet build UAI.ZeroVP.sln --no-restore --configuration Release
 
       - name: Run unit & integration tests
-        run: dotnet test UAI.ZeroVP.sln --no-build --configuration Release --verbosity normal
+        run: >
+          dotnet test UAI.ZeroVP.sln --no-build --configuration Release
+          --verbosity normal --logger trx --results-directory artifacts/ci-trx
+
+      - name: Validate complete test results
+        run: >
+          python -B -c "import sys; from pathlib import Path; sys.path.insert(0, 'scripts');
+          from workflow_gate import trx_totals; print(trx_totals(sorted(Path('artifacts/ci-trx').glob('*.trx'))))"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dotnet-test-results
+          path: artifacts/ci-trx/*.trx
+          if-no-files-found: warn

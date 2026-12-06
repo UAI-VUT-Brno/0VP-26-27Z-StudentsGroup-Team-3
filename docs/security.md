@@ -27,6 +27,12 @@ The CI security gate uses:
 When any of these conditions occurs, dependency restoration
 fails and subsequent CI steps are not executed.
 
+## Workflow and CI boundaries
+
+CI runs on ordinary `push` and `pull_request` events, not `pull_request_target`. It grants `contents: read` and disables checkout credential persistence. No repository secrets are supplied to build or test commands. Fork PR checks run in the ordinary GitHub Actions PR context, not a privileged local reviewer session. This is not a general sandbox for arbitrary code.
+
+The local agent workflow checks trusted repository identity, stage path boundaries, exact candidate identity and verification artifacts before publication. A separate local-candidate review is mandatory; the optional post-publication reviewer does not execute fork or unverifiable PR code with developer credentials. Net-diff checks do not replace operating-system permissions or GitHub branch protection. Workflow, rules and CI maintenance require explicit human authorization.
+
 ## Local Security Audit
 
 Run the audit from the repository root:
