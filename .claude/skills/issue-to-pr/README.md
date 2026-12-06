@@ -24,10 +24,10 @@ Add `--dry-run` to validate the input, fetch the issue, check that `SOUL.md` exi
 /issue-to-pr #42 --dry-run
 ```
 
-Add `--base <branch>` to start the feature branch from another existing branch and open the pull request against it instead of the default branch. The benchmark uses this to run issues on baseline branches (see `docs/benchmark/README.md`):
+Add `--base <branch>` to start the feature branch from another existing branch and open the pull request against it instead of the default branch. The benchmark used this to run issues on baseline branches (see `docs/benchmark/README.md`). Example:
 
 ```text
-/issue-to-pr #54 --base benchmark/base-t3-10
+/issue-to-pr #42 --base release/1.0
 ```
 
 After the pull request is created, stage 7 runs the C# reviewer (`/review-pr`, see `.claude/skills/review-pr/README.md`) on it and posts one review comment. Add `--no-review` to skip this stage; a dry run never reaches it:

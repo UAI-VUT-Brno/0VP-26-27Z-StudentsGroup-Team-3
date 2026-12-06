@@ -29,6 +29,13 @@ On `benchmark/base-t3-10`, the rule files are adjusted to the state of the code 
 
 All other rules, prompts and agent definitions are identical to `main`.
 
+Both baseline branches were deleted after the benchmark was completed and all benchmark pull requests were closed. They can be restored from their last commits:
+
+```text
+git branch benchmark/base-t3-10 95e4ab971b143476e79fd0dfa667b3629eb1bced
+git branch benchmark/base-current 6eb7bb141a43637369384fcc4a39a352ee9812fb
+```
+
 ## Preventing accidental merges
 
 - Every benchmark pull request targets its **baseline branch**, never `main`.
