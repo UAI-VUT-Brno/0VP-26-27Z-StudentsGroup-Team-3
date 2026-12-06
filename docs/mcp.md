@@ -61,7 +61,7 @@ Returns all todos matching the supplied optional filters.
 | Argument | Type | Required | Behavior |
 |---|---|---|---|
 | `isCompleted` | boolean or null | No | Omit or use null to include both completion states. |
-| `userId` | string or null | No | Omit or use null to include all users and unassigned todos. |
+| `userId` | string or null | No | Omit or use null to include all users. |
 
 User identifiers are trimmed and matched exactly, with case
 sensitivity.
@@ -129,7 +129,7 @@ Todo objects include the following public properties:
 | `id` | Unique todo identifier |
 | `title` | Todo title |
 | `description` | Optional description |
-| `userId` | Optional user identifier |
+| `userId` | Required nonblank user identifier |
 | `priority` | `Low`, `Normal` or `High` |
 | `isCompleted` | Completion state |
 | `createdAtUtc` | UTC creation timestamp |
@@ -511,12 +511,12 @@ $seed = @(
     @{ Key = "A3"; Title = "T3-16 user-a incomplete 1"; UserId = "user-a"; Priority = "Low";    Complete = $false }
     @{ Key = "A4"; Title = "T3-16 user-a incomplete 2"; UserId = "user-a"; Priority = "High";   Complete = $false }
     @{ Key = "B1"; Title = "T3-16 user-b incomplete 1"; UserId = "user-b"; Priority = "Normal"; Complete = $false }
-    @{ Key = "N1"; Title = "T3-16 no-user completed 1"; UserId = $null;    Priority = "Low";    Complete = $true  }
+    @{ Key = "N1"; Title = "T3-16 user-c completed 1"; UserId = "user-c";    Priority = "Low";    Complete = $true  }
 )
 
 $created = foreach ($t in $seed) {
     $body = @{ title = $t.Title; description = "T3-16 MCP verification"; priority = $t.Priority }
-    if ($t.UserId) { $body.userId = $t.UserId }
+    $body.userId = $t.UserId
 
     $todo = Invoke-RestMethod -Method Post -Uri $api -ContentType "application/json" -Body ($body | ConvertTo-Json)
 
@@ -700,3 +700,7 @@ No implementation defects were found. Observations:
 - Inspector schema portability warnings for nullable fields (see above).
 - On Windows PowerShell with script execution disabled, `npm`, `npx` and `claude` must be run as `npm.cmd`, `npx.cmd` and `claude.cmd`.
 - Recent npm versions block install scripts by default; Claude Code requires `--allow-scripts=@anthropic-ai/claude-code`.
+
+## T3-33 ownership and verification note
+
+The earlier Inspector/Claude Code evidence records the pre-T3-33 contract. Its nullable output `userId` and historical ownerless examples do not describe the current model. All stored and returned todos now require a valid owner; the `list_todos` input filter remains optional. The current xUnit suite passed on 2026-12-05, including MCP integration and endpoint-gating tests. Historical manual client results are not a fresh Inspector/Claude Code run.

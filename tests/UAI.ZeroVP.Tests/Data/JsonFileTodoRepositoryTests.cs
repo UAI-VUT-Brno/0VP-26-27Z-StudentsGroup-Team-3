@@ -37,6 +37,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         {
             Id = Guid.NewGuid(),
             Title = "Persistent Task",
+            UserId = "test-user",
             Priority = TodoPriority.High,
             IsCompleted = false,
             CreatedAtUtc = DateTimeOffset.UtcNow,
@@ -83,6 +84,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
             {
                 Id = Guid.NewGuid(),
                 Title = $"Batch task {index}",
+                UserId = "test-user",
                 Priority = TodoPriority.Normal,
                 IsCompleted = false,
                 CreatedAtUtc = now,
@@ -123,6 +125,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         {
             Id = Guid.NewGuid(),
             Title = "Existing task",
+            UserId = "test-user",
             Priority = TodoPriority.High,
             IsCompleted = false,
             CreatedAtUtc = now,
@@ -135,6 +138,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         {
             Id = Guid.NewGuid(),
             Title = "Should not be persisted",
+            UserId = "test-user",
             Priority = TodoPriority.Normal,
             IsCompleted = false,
             CreatedAtUtc = now,
@@ -205,7 +209,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
                 entry.Level == LogLevel.Error &&
                 entry.Exception is JsonException &&
                 entry.Message.Contains(
-                    "Corrupted JSON storage moved",
+                    "Corrupted JSON storage copied",
                     StringComparison.Ordinal));
     }
 
@@ -269,7 +273,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task LegacyFileWithoutUserId_LoadsWithNullUserId()
+    public async Task LegacyFileWithoutUserId_IsRejectedWithoutModification()
     {
         // Arrange - storage file created before the UserId field existed
         var legacyId = Guid.NewGuid();
@@ -289,18 +293,11 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         await File.WriteAllTextAsync(_tempFilePath, legacyJson);
 
         var options = new JsonFileTodoOptions { FilePath = _tempFilePath, SeedSampleData = false };
-        var repo = new JsonFileTodoRepository(options, TimeProvider.System, NullLogger<JsonFileTodoRepository>.Instance);
-
-        // Act
-        var loaded = await repo.GetByIdAsync(legacyId);
-        var all = await repo.GetAllAsync();
-        var filtered = await repo.GetAllAsync(userId: "karel");
-
-        // Assert
-        Assert.NotNull(loaded);
-        Assert.Null(loaded.UserId);
-        Assert.Single(all);
-        Assert.Empty(filtered);
+        var repository = new JsonFileTodoRepository(options);
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => repository.CountAsync());
+        Assert.Contains("UserId", error.Message, StringComparison.Ordinal);
+        Assert.Equal(legacyJson, await File.ReadAllTextAsync(_tempFilePath));
+        Assert.Empty(Directory.GetFiles(_tempDirectory, "*.bak"));
     }
 
     [Fact]
@@ -330,6 +327,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
     {
         Id = Guid.NewGuid(),
         Title = title,
+        UserId = "test-user",
         Priority = priority,
         CreatedAtUtc = createdAtUtc,
         UpdatedAtUtc = createdAtUtc
@@ -339,7 +337,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
     [InlineData("\"Title\": null, \"Version\": 1")]
     [InlineData("\"Title\": \"   \", \"Version\": 1")]
     [InlineData("\"Title\": \"Valid title\", \"Version\": 0")]
-    public async Task StoredItemViolatingInvariants_IsTreatedAsCorruptedStorage(string fields)
+    public async Task StoredItemViolatingInvariants_IsRejectedWithoutModification(string fields)
     {
         // Arrange - an entity that the API could never have created
         var invalidJson = $$"""
@@ -347,6 +345,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
           {
             "Id": "{{Guid.NewGuid()}}",
             {{fields}},
+            "UserId": "test-user",
             "Priority": "Normal",
             "IsCompleted": false,
             "CreatedAtUtc": "2026-10-01T10:00:00+00:00",
@@ -358,14 +357,10 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
 
         var options = new JsonFileTodoOptions { FilePath = _tempFilePath, SeedSampleData = false };
 
-        // Act
-        var repository = new JsonFileTodoRepository(options, TimeProvider.System, NullLogger<JsonFileTodoRepository>.Instance);
-
-        // Assert - the file is preserved as a backup and the repository starts clean
-        Assert.Equal(0, await repository.CountAsync());
-
-        var backupPath = Assert.Single(Directory.GetFiles(_tempDirectory, "todos.json.corrupt-*.bak"));
-        Assert.Equal(invalidJson, await File.ReadAllTextAsync(backupPath));
+        var repository = new JsonFileTodoRepository(options);
+        await Assert.ThrowsAsync<InvalidDataException>(() => repository.CountAsync());
+        Assert.Equal(invalidJson, await File.ReadAllTextAsync(_tempFilePath));
+        Assert.Empty(Directory.GetFiles(_tempDirectory, "*.bak"));
     }
 
     [Theory]
@@ -404,6 +399,200 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         Assert.Equal(
             memoryItems.Select(item => (item.Title, item.Priority, item.IsCompleted, item.CreatedAtUtc)),
             jsonItems.Select(item => (item.Title, item.Priority, item.IsCompleted, item.CreatedAtUtc)));
+    }
+
+    [Fact]
+    public async Task Constructor_DoesNotAccessStorageBeforeFirstOperation()
+    {
+        var options = new JsonFileTodoOptions { FilePath = _tempFilePath, SeedSampleData = true };
+        var repository = new JsonFileTodoRepository(options);
+
+        Assert.False(File.Exists(_tempFilePath));
+        Assert.False(File.Exists(_tempFilePath + ".lock"));
+        Assert.Equal(4, await repository.CountAsync());
+        Assert.True(File.Exists(_tempFilePath));
+    }
+
+    [Fact]
+    public async Task CancelledLockAcquisition_PreservesStoreAndReleasesProcessGate()
+    {
+        var options = new JsonFileTodoOptions { FilePath = _tempFilePath, SeedSampleData = false };
+        var repository = new JsonFileTodoRepository(options);
+        var existing = await repository.AddAsync(CreateOrderedItem("Existing", TodoPriority.Normal, DateTimeOffset.UtcNow));
+        var original = await File.ReadAllTextAsync(_tempFilePath);
+
+        using (var heldLock = new FileStream(_tempFilePath + ".lock", FileMode.OpenOrCreate,
+            FileAccess.ReadWrite, FileShare.None))
+        {
+            using var cancellation = new CancellationTokenSource();
+            var pending = repository.AddAsync(
+                CreateOrderedItem("Cancelled", TodoPriority.Normal, DateTimeOffset.UtcNow), cancellation.Token);
+            Assert.False(pending.IsCompleted);
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+        }
+
+        Assert.Equal(original, await File.ReadAllTextAsync(_tempFilePath));
+        var restored = await repository.GetByIdAsync(existing.Id);
+        Assert.NotNull(restored);
+        Assert.Equal(1, await repository.CountAsync());
+    }
+
+    [Fact]
+    public async Task PreCancelledOperation_DoesNotInitializeOrModifyStorage()
+    {
+        var repository = new JsonFileTodoRepository(new JsonFileTodoOptions
+        {
+            FilePath = _tempFilePath,
+            SeedSampleData = true
+        });
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.CountAsync(cancellation.Token));
+        Assert.False(File.Exists(_tempFilePath));
+        Assert.False(File.Exists(_tempFilePath + ".lock"));
+        Assert.Equal(4, await repository.CountAsync());
+    }
+
+        [Fact]
+    public async Task InvalidLockPath_PropagatesFailureWithoutModifyingStore()
+    {
+        var repository = new JsonFileTodoRepository(
+            new JsonFileTodoOptions
+            {
+                FilePath = _tempFilePath,
+                SeedSampleData = false
+            });
+
+        await repository.AddAsync(
+            CreateOrderedItem(
+                "Existing",
+                TodoPriority.Normal,
+                DateTimeOffset.UtcNow));
+
+        var original = await File.ReadAllTextAsync(_tempFilePath);
+        var lockPath = _tempFilePath + ".lock";
+
+        File.Delete(lockPath);
+        Directory.CreateDirectory(lockPath);
+
+        var error = await Record.ExceptionAsync(
+            () => repository.CountAsync());
+
+        Assert.True(
+            error is IOException or UnauthorizedAccessException,
+            error?.ToString());
+
+        Assert.Equal(
+            original,
+            await File.ReadAllTextAsync(_tempFilePath));
+
+        Directory.Delete(lockPath);
+
+        Assert.Equal(1, await repository.CountAsync());
+    }
+
+    [Fact]
+    public async Task CancelledRecovery_PreservesOriginalFile()
+    {
+        const string corruptedJson = "{ invalid json";
+        await File.WriteAllTextAsync(_tempFilePath, corruptedJson);
+
+        using var cancellation = new CancellationTokenSource();
+
+        var repository = new JsonFileTodoRepository(
+            new JsonFileTodoOptions
+            {
+                FilePath = _tempFilePath,
+                SeedSampleData = true
+            },
+            new CancellingTimeProvider(cancellation));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => repository.CountAsync(cancellation.Token));
+
+        Assert.Equal(
+            corruptedJson,
+            await File.ReadAllTextAsync(_tempFilePath));
+
+        var backup = Assert.Single(
+            Directory.GetFiles(_tempDirectory, "*.bak"));
+
+        Assert.Equal(
+            corruptedJson,
+            await File.ReadAllTextAsync(backup));
+
+        Assert.Empty(
+            Directory.GetFiles(_tempDirectory, "*.tmp"));
+    }
+
+    private sealed class CancellingTimeProvider(
+        CancellationTokenSource cancellation) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow()
+        {
+            cancellation.Cancel();
+            return DateTimeOffset.UtcNow;
+        }
+    }
+
+        [Fact]
+    public async Task FailedAtomicReplacement_PreservesOriginalStore()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var repository = new JsonFileTodoRepository(
+            new JsonFileTodoOptions
+            {
+                FilePath = _tempFilePath,
+                SeedSampleData = false
+            });
+
+        var existing = await repository.AddAsync(
+            CreateOrderedItem(
+                "Original",
+                TodoPriority.Normal,
+                DateTimeOffset.UtcNow));
+
+        var original = await File.ReadAllTextAsync(_tempFilePath);
+        var replacement = existing.Clone();
+        replacement.Title = "Uncommitted update";
+
+        using (var heldFile = new FileStream(
+            _tempFilePath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.Read))
+        {
+            var error = await Record.ExceptionAsync(
+                () => repository.UpdateAsync(replacement));
+
+            Assert.True(
+                error is IOException or UnauthorizedAccessException,
+                error?.ToString());
+        }
+
+        Assert.Equal(
+            original,
+            await File.ReadAllTextAsync(_tempFilePath));
+
+        Assert.Equal(existing.Version, replacement.Version);
+
+        Assert.Empty(
+            Directory.GetFiles(_tempDirectory, "*.tmp"));
+
+        var stored = await repository.GetByIdAsync(existing.Id);
+
+        Assert.NotNull(stored);
+        Assert.Equal("Original", stored.Title);
+        Assert.Equal(existing.Version, stored.Version);
+
+        Assert.True(await repository.UpdateAsync(replacement));
+        Assert.Equal(existing.Version + 1, replacement.Version);
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider

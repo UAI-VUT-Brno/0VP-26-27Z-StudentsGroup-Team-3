@@ -31,7 +31,7 @@ Findings outside the scope of standard abstractions (for example duplicated samp
 | R8 | Errors | Custom `TodoConcurrencyException` | **Retained** |
 | D1 | Duplicated logic | Identical sample-data seeding in both repositories | **Deferred** to OVP-T3-32 |
 | D2 | Synchronization | The static `FileLock` is shared by all JSON repository instances, including instances with different file paths | **Deferred** to OVP-T3-32 |
-| D3 | Synchronization | Blocking `Thread.Sleep` polling and synchronous file I/O in the JSON repository | **Mandatory fix, deferred** to OVP-T3-32 |
+| D3 | Synchronization | Blocking `Thread.Sleep` polling and synchronous file I/O in the JSON repository | **Corrected in T3-33**; approved bounded asynchronous retry and local/Windows/Docker verification |
 
 ## 3. Adopted Changes
 
@@ -117,7 +117,7 @@ A dedicated exception type lets the API translate a version conflict into `409 C
 
 - **D1 – Duplicated sample data.** `Seed` and `AddSeedItem` are identical in both repositories. This is duplicated domain data rather than framework functionality.
 - **D2 – Static file lock.** `FileLock` is static, so all JSON repository instances in a process share it, even when they use different files. This is safe but serializes unrelated storage files; whether it should be scoped per file path belongs to the concurrency review.
-- **D3 – Blocking constructs in the JSON repository (mandatory fix).** The repository retries opening the lock file with `FileShare.None` for up to ten seconds and blocks the thread with `Thread.Sleep(50)` between attempts; file I/O is synchronous and the methods return completed tasks. Blocking constructs such as `Thread.Sleep` inside asynchronous code are not accepted in this project, so this is not a retained design decision but a required correction. It needs an asynchronous storage refactoring (an awaitable in-process lock, `Task.Delay` while waiting for the cross-process lock and asynchronous file I/O), which is outside the scope of this issue and is implemented in OVP-T3-32.
+- **D3 – Blocking constructs in the JSON repository (mandatory fix).** The repository retries opening the lock file with `FileShare.None` for up to ten seconds and blocks the thread with `Thread.Sleep(50)` between attempts; file I/O is synchronous and the methods return completed tasks. Blocking constructs such as `Thread.Sleep` inside asynchronous code are not accepted in this project, so this is not a retained design decision but a required correction. T3-33 replaces this behavior with an awaitable process-local gate, asynchronous file I/O, first-access initialization and one explicitly approved bounded cancellable delay for recognized cross-process sharing conflicts. The Windows two-process and Linux three-container verification passed; see `t3-33-status.md` for current evidence and remaining verification.
 
 ## 6. Behavior and Contracts
 
@@ -144,3 +144,5 @@ Because the synchronization primitives and the underlying collections changed, t
 | Release build | Passed, 0 warnings |
 | Automated tests | 162 / 162 passed |
 | Multi-process integration test (`scripts/test-multi-instance.ps1`, two API processes sharing one JSON file) | `ALL MULTI-PROCESS TESTS PASSED`: distinct instance IDs, shared-data visibility, stale-update rejection with `409`, 40 concurrent writes without data loss and a valid JSON file |
+
+> The design and verification above describe T3-31 unless explicitly marked as a T3-33 follow-up. Its historical test counts are not current results.

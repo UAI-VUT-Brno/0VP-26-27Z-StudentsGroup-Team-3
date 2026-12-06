@@ -74,7 +74,7 @@ $task = Invoke-RestMethod `
     -Uri http://localhost:5001/api/todos `
     -Method Post `
     -ContentType "application/json" `
-    -Body '{"title":"Docker shared storage test","priority":"Normal"}'
+    -Body '{"title":"Docker shared storage test","userId":"demo-user","priority":"Normal"}'
 
 Invoke-RestMethod "http://localhost:5002/api/todos/$($task.id)"
 ```
@@ -105,3 +105,9 @@ optimistic concurrency (`version`, HTTP 409) described in
 GitHub Actions (`.github/workflows/ci.yml`) intentionally does **not** build
 the container. It keeps running the standard `dotnet restore / build / test`
 steps directly on the runner OS.
+
+## T3-33 verification and deployment boundary
+
+The verification used the isolated Compose project `t333-verify` with three Linux containers and the shared named volume. All three returned HTTP 200 on `/health`, had distinct instance IDs, preserved all 60 successful concurrent writes, rejected a stale update with HTTP 409, and retained 65 items (65 unique IDs) after restart. Exact acknowledged IDs, titles, owners and versions were compared. The test project and its volume were removed afterward.
+
+Published ports are not restricted to loopback by the default Compose configuration. REST and MCP do not provide authentication; use a trusted isolated demonstration network or explicitly bind ports to loopback. `/health` is liveness, not readiness.

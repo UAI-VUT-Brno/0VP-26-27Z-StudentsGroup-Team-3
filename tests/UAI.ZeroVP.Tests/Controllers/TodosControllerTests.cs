@@ -51,6 +51,7 @@ public class TodosControllerTests
         var request = new CreateTodoItemRequest
         {
             Title = "  New task  ",
+            UserId = "test-user",
             Description = "  Test description  ",
             Priority = TodoPriority.High
         };
@@ -111,6 +112,7 @@ public class TodosControllerTests
         {
             Id = Guid.NewGuid(),
             Title = "Delete me",
+            UserId = "test-user",
             Priority = TodoPriority.Normal,
             IsCompleted = false,
             CreatedAtUtc = DateTimeOffset.UtcNow,
@@ -166,6 +168,7 @@ public class TodosControllerTests
         {
             Id = Guid.NewGuid(),
             Title = "Complete me",
+            UserId = "test-user",
             Priority = TodoPriority.Normal,
             IsCompleted = false,
             CreatedAtUtc = DateTimeOffset.UtcNow,
@@ -226,6 +229,7 @@ public class TodosControllerTests
         {
             Id = Guid.NewGuid(),
             Title = "Already done",
+            UserId = "test-user",
             Priority = TodoPriority.Normal,
             IsCompleted = true,
             CreatedAtUtc = completedAtUtc.AddDays(-1),
@@ -273,6 +277,7 @@ public class TodosControllerTests
         {
             Id = Guid.NewGuid(),
             Title = "Open todo",
+            UserId = "test-user",
             Priority = TodoPriority.Normal,
             IsCompleted = false,
             CreatedAtUtc = DateTimeOffset.UtcNow,

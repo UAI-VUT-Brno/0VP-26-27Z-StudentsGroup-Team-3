@@ -111,11 +111,14 @@ The `LoadTest` environment uses `InMemoryTodoRepository` for performance-oriente
 
 Failed requests return standard ASP.NET Core `ProblemDetails` responses.
 
-`POST /api/todos/repeat` accepts a title, optional description, optional `userId`, priority, UTC `firstDueAtUtc`, and `repeatCount` (1–52 additional weekly occurrences). Each occurrence has its own ID.
+`POST /api/todos/repeat` accepts a title, optional description, required `userId`, priority, UTC `firstDueAtUtc`, and `repeatCount` (1–52 additional weekly occurrences). Each occurrence has its own ID.
 
 ### User identification
 
-Todos can be assigned to a user with an optional `userId` (maximum 100 characters) in the body of `POST /api/todos`, `POST /api/todos/repeat` and `PUT /api/todos/{id}`. It is a simple label, not authentication. `GET /api/todos?userId=karel` returns only that user's todos ("My Tasks"); matching is exact and case-sensitive and can be combined with `isCompleted`. See [the OpenAPI documentation](docs/OpenAPI.md) for details.
+Todos require a nonblank `userId` (1–100 characters) in the body of `POST /api/todos`, `POST /api/todos/repeat` and `PUT /api/todos/{id}`. It is a simple label, not authentication. `GET /api/todos?userId=karel` returns only that user's todos ("My Tasks"); matching is exact and case-sensitive and can be combined with `isCompleted`. See [the OpenAPI documentation](docs/OpenAPI.md) for details.
+
+
+Existing JSON without a valid owner is preserved and rejected; assign explicit real owners in a backed-up offline migration before starting. Never use sample owners for real data. REST and MCP are unauthenticated; keep demo ports on loopback or a trusted isolated network. `/health` is liveness, not storage readiness.
 
 ### Optimistic concurrency
 
@@ -124,6 +127,7 @@ Every todo has a `version` value starting at `1`. Successful updates increment i
 ```json
 {
   "title": "Updated task",
+  "userId": "demo-user",
   "description": "Example update",
   "priority": "Normal",
   "isCompleted": false,
@@ -167,7 +171,7 @@ Create a task through A and retrieve it immediately through B:
 ```powershell
 $task = Invoke-RestMethod -Uri http://127.0.0.1:5258/api/todos `
     -Method Post -ContentType "application/json" `
-    -Body '{"title":"Shared storage test","priority":"Normal"}'
+    -Body '{"title":"Shared storage test","userId":"demo-user","priority":"Normal"}'
 Invoke-RestMethod "http://127.0.0.1:5259/api/todos/$($task.id)"
 ```
 

@@ -25,6 +25,7 @@ public class InMemoryTodoRepositoryTests
         {
             Id = Guid.NewGuid(),
             Title = "Test task",
+            UserId = "test-user",
             Description = "Test description",
             Priority = TodoPriority.Normal,
             IsCompleted = false,
@@ -51,6 +52,7 @@ public class InMemoryTodoRepositoryTests
         {
             Id = Guid.NewGuid(),
             Title = "Find me",
+            UserId = "test-user",
             Priority = TodoPriority.Normal,
             IsCompleted = false,
             CreatedAtUtc = DateTimeOffset.UtcNow,
@@ -91,6 +93,7 @@ public class InMemoryTodoRepositoryTests
         {
             Id = Guid.NewGuid(),
             Title = "Delete me",
+            UserId = "test-user",
             Priority = TodoPriority.Normal,
             IsCompleted = false,
             CreatedAtUtc = DateTimeOffset.UtcNow,
@@ -118,6 +121,7 @@ public class InMemoryTodoRepositoryTests
         {
             Id = Guid.NewGuid(),
             Title = "Original title",
+            UserId = "test-user",
             Priority = TodoPriority.Normal,
             IsCompleted = false,
             CreatedAtUtc = DateTimeOffset.UtcNow,
@@ -128,7 +132,8 @@ public class InMemoryTodoRepositoryTests
 
         item.Title = "Updated title";
         item.IsCompleted = true;
-        item.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        item.CompletedAtUtc = DateTimeOffset.UtcNow;
+        item.UpdatedAtUtc = item.CompletedAtUtc.Value;
 
         // Act
         var updated = await repository.UpdateAsync(item);
@@ -153,6 +158,7 @@ public class InMemoryTodoRepositoryTests
         {
             Id = Guid.NewGuid(),
             Title = "Does not exist",
+            UserId = "test-user",
             Priority = TodoPriority.Normal,
             IsCompleted = false,
             CreatedAtUtc = DateTimeOffset.UtcNow,
@@ -176,16 +182,19 @@ public class InMemoryTodoRepositoryTests
         {
             Id = Guid.NewGuid(),
             Title = "Completed task",
+            UserId = "test-user",
             Priority = TodoPriority.Normal,
             IsCompleted = true,
-            CreatedAtUtc = DateTimeOffset.UtcNow,
-            UpdatedAtUtc = DateTimeOffset.UtcNow
+            CreatedAtUtc = DateTimeOffset.UnixEpoch,
+            CompletedAtUtc = DateTimeOffset.UnixEpoch,
+            UpdatedAtUtc = DateTimeOffset.UnixEpoch
         });
 
         await repository.AddAsync(new TodoItem
         {
             Id = Guid.NewGuid(),
             Title = "Open task",
+            UserId = "test-user",
             Priority = TodoPriority.Normal,
             IsCompleted = false,
             CreatedAtUtc = DateTimeOffset.UtcNow,
@@ -217,6 +226,7 @@ public class InMemoryTodoRepositoryTests
         {
             Id = Guid.NewGuid(),
             Title = "Low priority",
+            UserId = "test-user",
             Priority = TodoPriority.Low,
             IsCompleted = false,
             CreatedAtUtc = older,
@@ -227,6 +237,7 @@ public class InMemoryTodoRepositoryTests
         {
             Id = Guid.NewGuid(),
             Title = "High priority newer",
+            UserId = "test-user",
             Priority = TodoPriority.High,
             IsCompleted = false,
             CreatedAtUtc = newer,
@@ -237,6 +248,7 @@ public class InMemoryTodoRepositoryTests
         {
             Id = Guid.NewGuid(),
             Title = "High priority older",
+            UserId = "test-user",
             Priority = TodoPriority.High,
             IsCompleted = false,
             CreatedAtUtc = older,
@@ -265,6 +277,7 @@ public class InMemoryTodoRepositoryTests
             {
                 Id = Guid.NewGuid(),
                 Title = "Weekly task",
+                UserId = "test-user",
                 Priority = TodoPriority.Normal,
                 IsCompleted = false,
                 CreatedAtUtc = now,
@@ -300,6 +313,7 @@ public class InMemoryTodoRepositoryTests
         {
             Id = Guid.NewGuid(),
             Title = "Existing task",
+            UserId = "test-user",
             Priority = TodoPriority.Normal,
             IsCompleted = false,
             CreatedAtUtc = now,
@@ -312,6 +326,7 @@ public class InMemoryTodoRepositoryTests
         {
             Id = Guid.NewGuid(),
             Title = "New task",
+            UserId = "test-user",
             Priority = TodoPriority.Normal,
             IsCompleted = false,
             CreatedAtUtc = now,
@@ -322,6 +337,7 @@ public class InMemoryTodoRepositoryTests
         {
             Id = existing.Id,
             Title = "Duplicate task",
+            UserId = "test-user",
             Priority = TodoPriority.Normal,
             IsCompleted = false,
             CreatedAtUtc = now,
@@ -354,6 +370,7 @@ public class InMemoryTodoRepositoryTests
             {
                 Id = duplicateId,
                 Title = "First task",
+                UserId = "test-user",
                 Priority = TodoPriority.Normal,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
@@ -362,6 +379,7 @@ public class InMemoryTodoRepositoryTests
             {
                 Id = duplicateId,
                 Title = "Second task",
+                UserId = "test-user",
                 Priority = TodoPriority.Normal,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
@@ -376,15 +394,16 @@ public class InMemoryTodoRepositoryTests
         Assert.Null(await repository.GetByIdAsync(duplicateId));
     }
 
-    private static TodoItem CreateUserItem(string title, string? userId, bool isCompleted = false) => new()
+    private static TodoItem CreateUserItem(string title, string userId, bool isCompleted = false) => new()
     {
         Id = Guid.NewGuid(),
         Title = title,
         UserId = userId,
         Priority = TodoPriority.Normal,
         IsCompleted = isCompleted,
-        CreatedAtUtc = DateTimeOffset.UtcNow,
-        UpdatedAtUtc = DateTimeOffset.UtcNow
+        CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        CompletedAtUtc = isCompleted ? DateTimeOffset.UnixEpoch : null,
+        UpdatedAtUtc = DateTimeOffset.UnixEpoch
     };
 
     [Fact]
@@ -410,7 +429,7 @@ public class InMemoryTodoRepositoryTests
         var repository = CreateEmptyRepository();
         await repository.AddAsync(CreateUserItem("Karel task", "karel"));
         await repository.AddAsync(CreateUserItem("Jana task", "jana"));
-        await repository.AddAsync(CreateUserItem("Unassigned task", null));
+        await repository.AddAsync(CreateUserItem("Third user task", "third-user"));
 
         // Act
         var items = await repository.GetAllAsync(userId: "karel");
@@ -439,12 +458,12 @@ public class InMemoryTodoRepositoryTests
     }
 
     [Fact]
-    public async Task GetAllAsync_WithoutUserIdFilter_ReturnsAllItemsIncludingUnassigned()
+    public async Task GetAllAsync_WithoutUserIdFilter_ReturnsAllItemsAcrossOwners()
     {
         // Arrange
         var repository = CreateEmptyRepository();
         await repository.AddAsync(CreateUserItem("Karel task", "karel"));
-        await repository.AddAsync(CreateUserItem("Unassigned task", null));
+        await repository.AddAsync(CreateUserItem("Third user task", "third-user"));
 
         // Act
         var items = await repository.GetAllAsync();

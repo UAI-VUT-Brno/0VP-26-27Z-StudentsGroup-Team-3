@@ -86,7 +86,7 @@ $task = Invoke-RestMethod `
     -Uri http://127.0.0.1:5258/api/todos `
     -Method Post `
     -ContentType "application/json" `
-    -Body '{"title":"Shared storage test","priority":"Normal"}'
+    -Body '{"title":"Shared storage test","userId":"demo-user","priority":"Normal"}'
 
 $task
 ```
@@ -106,9 +106,13 @@ The created todo must be visible without restarting instance B.
 Both API instances use a shared lock file associated with
 the JSON storage path.
 
-Each storage operation acquires an exclusive file lock.
-Write operations reload the latest data before applying
-changes.
+Each storage operation awaits the process-local `SemaphoreSlim` gate
+and acquires the exclusive cross-process file lock. The single approved
+`Task.Delay` retries only recognized sharing conflicts (up to 50 ms per
+interval, ten-second acquisition budget, cancellation-aware). Do not
+delete the lock file while any participating process is active.
+Initialization is performed on first access. Write operations reload the
+latest data into a private snapshot before applying changes.
 
 The updated JSON is first written to a temporary file
 and then replaces the previous storage file.
@@ -121,7 +125,7 @@ overwriting each other's changes.
 Each todo contains a `version` property.
 
 - New todos start at version 1.
-- Every successful update increments the version.
+- A successful mutation increments the version; repeating completion of an already completed todo does not create another mutation.
 - PUT requests must include the expected version.
 - An outdated version produces HTTP 409 Conflict.
 - Rejected updates do not overwrite newer data.
@@ -131,11 +135,13 @@ an update after a conflict.
 
 ### Corrupted JSON
 
-Corrupted storage detected during initialization is backed
-up before the repository initializes a clean state.
-
-Corruption detected during normal operation raises an error
-instead of silently overwriting the invalid file.
+Syntactically malformed JSON detected on first access is copied to a
+backup before a clean store is atomically installed. The original is
+retained until replacement succeeds. Invalid domain/schema data, including
+missing owners, is rejected without modifying the original. Malformed
+JSON after initialization raises an error rather than silently overwriting
+the invalid file. Atomic replacement is not a guarantee of durability
+after power loss.
 
 ## Automated Tests
 
@@ -189,6 +195,8 @@ The test automatically verifies:
 - Two independent API processes with unique instance IDs.
 - Immediate visibility of changes between instances.
 - Optimistic concurrency and HTTP 409 Conflict.
+- Synchronized same-version updates with exactly one successful writer.
+- Consistent winning state and version across both API processes.
 - 40 concurrent writes without data loss.
 - Integrity of the shared JSON storage.
 
@@ -197,3 +205,13 @@ processes after execution.
 
 This test runs independently of the xUnit test suite
 and is not part of the standard CI workflow.
+
+## T3-33 verification
+
+The Windows two-process test passed all seven checks on 2026-12-06 (operator-confirmed), including a synchronized same-version update race resulting in exactly one HTTP 200 response and one HTTP 409 response. Both instances preserved the winning update and incremented the version exactly once. All 40 concurrent creations were preserved, with 41 total records in valid shared JSON storage.
+
+The earlier Linux Docker three-instance test passed distinct identity, shared visibility, 60 concurrent writes with exact ID/title/owner/version checks, stale-version HTTP 409, restart persistence and physical JSON validation (65 records, 65 unique IDs). The isolated volume was removed after verification.
+
+The Windows synchronization barrier coordinates request submission but does not guarantee a particular internal repository interleaving. The named event handles used by the standalone PowerShell script are Windows-specific. The Docker test did not repeat the new synchronized race or inject a batch-write failure.
+
+See [T3-33 status](t3-33-status.md) for verification details and limitations.

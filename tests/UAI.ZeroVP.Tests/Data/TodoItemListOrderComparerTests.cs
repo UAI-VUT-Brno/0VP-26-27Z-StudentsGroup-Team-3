@@ -12,6 +12,7 @@ public class TodoItemListOrderComparerTests
     {
         Id = Guid.NewGuid(),
         Title = "Ordering test",
+        UserId = "test-user",
         Priority = priority,
         CreatedAtUtc = createdAtUtc,
         UpdatedAtUtc = createdAtUtc

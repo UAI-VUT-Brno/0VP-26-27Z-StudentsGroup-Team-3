@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+using System.Diagnostics;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -7,38 +8,36 @@ using UAI.ZeroVP.Data.Entities;
 
 namespace UAI.ZeroVP.Data.Json;
 
-/// <summary>
-/// Persistent file-based repository that serializes tasks into a JSON file.
-/// </summary>
+/// <summary>Persistent file-based repository that stores todo items in JSON.</summary>
 /// <remarks>
-/// Every operation runs inside the process-wide <see cref="Lock"/> and an exclusive
-/// cross-process file lock, so the in-memory snapshot in a plain
-/// <see cref="Dictionary{TKey,TValue}"/> is never accessed concurrently.
+/// A process-wide asynchronous gate and an exclusive lock file protect the entire
+/// load, operation and commit sequence. Each operation owns its own snapshot.
+/// All participating processes must use the same lock file on a filesystem that
+/// supports exclusive file sharing. The lock file must not be deleted while in use.
 /// </remarks>
 public sealed class JsonFileTodoRepository : ITodoRepository
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
-        // Reject explicit null values for non-nullable properties such as Title.
         RespectNullableAnnotations = true,
         Converters = { new JsonStringEnumConverter() }
     };
 
-    private static readonly Lock FileLock = new();
+    private static readonly SemaphoreSlim FileGate = new(1, 1);
+    private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan LockRetryInterval = TimeSpan.FromMilliseconds(50);
 
-    private readonly Dictionary<Guid, TodoItem> _items = new();
     private readonly string _filePath;
     private readonly bool _seedSampleData;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<JsonFileTodoRepository> _logger;
+    private bool _initialized;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="JsonFileTodoRepository"/> class.
-    /// </summary>
+    /// <summary>Creates a repository; storage is initialized on the first operation.</summary>
     /// <param name="options">Configuration options for persistent JSON storage.</param>
     /// <param name="timeProvider">Time provider abstraction for testability.</param>
-    /// <param name="logger">Logger instance for capturing storage diagnostic events.</param>
+    /// <param name="logger">Logger instance for storage diagnostic events.</param>
     public JsonFileTodoRepository(
         JsonFileTodoOptions? options = null,
         TimeProvider? timeProvider = null,
@@ -48,7 +47,6 @@ public sealed class JsonFileTodoRepository : ITodoRepository
         _logger = logger ?? NullLogger<JsonFileTodoRepository>.Instance;
 
         var opt = options ?? new JsonFileTodoOptions();
-
         if (string.IsNullOrWhiteSpace(opt.FilePath))
         {
             throw new ArgumentException(
@@ -56,255 +54,248 @@ public sealed class JsonFileTodoRepository : ITodoRepository
                 nameof(options));
         }
 
-        _filePath = opt.FilePath;
+        _filePath = Path.GetFullPath(opt.FilePath);
         _seedSampleData = opt.SeedSampleData;
-
-        InitializeStorage();
     }
 
-    /// <summary>
-    /// Acquires an exclusive cross-process lock for the shared JSON storage.
-    /// The lock is released when the returned stream is disposed.
-    /// </summary>
-    private FileStream AcquireCrossProcessLock(
-        CancellationToken cancellationToken = default)
+    /// <summary>Acquires the exclusive lock used by cooperating processes.</summary>
+    private async Task<FileStream> AcquireCrossProcessLockAsync(CancellationToken cancellationToken)
     {
-        var lockPath = Path.GetFullPath(_filePath) + ".lock";
-        var directory = Path.GetDirectoryName(lockPath)!;
+        var lockPath = _filePath + ".lock";
+        Directory.CreateDirectory(Path.GetDirectoryName(lockPath)!);
+        var stopwatch = Stopwatch.StartNew();
 
-        Directory.CreateDirectory(directory);
-
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-
-        while (stopwatch.Elapsed < TimeSpan.FromSeconds(10))
+        while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-
             try
             {
-                return new FileStream(
-                    lockPath,
-                    FileMode.OpenOrCreate,
-                    FileAccess.ReadWrite,
-                    FileShare.None);
+                // Opening a file handle has no asynchronous FileStream equivalent.
+                return new FileStream(lockPath, FileMode.OpenOrCreate,
+                    FileAccess.ReadWrite, FileShare.None);
             }
-            catch (IOException)
+            catch (IOException ex) when (IsLockContention(ex))
             {
-                Thread.Sleep(50);
-            }
-        }
-
-        throw new TimeoutException(
-            $"Could not acquire storage lock for '{_filePath}'.");
-    }
-
-    private void InitializeStorage()
-    {
-        lock (FileLock)
-        {
-            using var processLock = AcquireCrossProcessLock();
-
-            if (!File.Exists(_filePath))
-            {
-                _items.Clear();
-
-                if (_seedSampleData)
+                var remaining = LockTimeout - stopwatch.Elapsed;
+                if (remaining <= TimeSpan.Zero)
                 {
-                    Seed();
-                    PersistToFile();
+                    throw new TimeoutException(
+                        $"Could not acquire storage lock for '{_filePath}'.", ex);
                 }
 
-                return;
-            }
-
-            try
-            {
-                ReloadFromFile();
-            }
-            catch (JsonException ex)
-            {
-                var backupPath = _filePath
-                    + ".corrupt-"
-                    + Guid.NewGuid().ToString("N")
-                    + ".bak";
-
-                File.Move(_filePath, backupPath);
-
-                _logger.LogError(
-                    ex,
-                    "Corrupted JSON storage moved from '{FilePath}' to '{BackupPath}'.",
-                    _filePath,
-                    backupPath);
-
-                _items.Clear();
-
-                if (_seedSampleData)
+                // Approved exception: await only a genuine cross-process lock collision.
+                await Task.Delay(remaining < LockRetryInterval ? remaining : LockRetryInterval,
+                    cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (stopwatch.Elapsed >= LockTimeout)
                 {
-                    Seed();
+                    throw new TimeoutException(
+                        $"Could not acquire storage lock for '{_filePath}'.", ex);
                 }
-
-                PersistToFile();
             }
         }
     }
 
-    /// <summary>
-    /// Reloads the latest tasks from the shared JSON file.
-    /// Must be called while holding both storage locks.
-    /// Invalid JSON must never silently replace the current state.
-    /// </summary>
-    private void ReloadFromFile()
+    private static bool IsLockContention(IOException exception)
     {
-        if (!File.Exists(_filePath))
+        // Windows sharing/lock violation HRESULTs; Unix flock EWOULDBLOCK errno.
+        if (OperatingSystem.IsWindows())
         {
-            _items.Clear();
-            return;
+            const int sharingViolation = unchecked((int)0x80070020);
+            const int lockViolation = unchecked((int)0x80070021);
+            return exception.HResult is sharingViolation or lockViolation;
         }
 
-        var json = File.ReadAllText(_filePath);
+        return (OperatingSystem.IsLinux() && exception.HResult == 11)
+            || (OperatingSystem.IsMacOS() && exception.HResult == 35);
+    }
 
-        if (string.IsNullOrWhiteSpace(json))
+    /// <summary>Reads and validates one snapshot while holding both storage locks.</summary>
+    private async Task<Dictionary<Guid, TodoItem>> LoadSnapshotAsync(CancellationToken cancellationToken)
+    {
+        JsonDocument? document;
+        try
         {
-            throw new JsonException("JSON storage file is empty.");
+            document = await ReadDocumentAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (JsonException ex) when (!_initialized)
+        {
+            // Recover only syntactically malformed JSON on first access, never invalid
+            // domain data. Preserve the original until the replacement is committed.
+            var backupPath = _filePath + ".corrupt-" + Guid.NewGuid().ToString("N") + ".bak";
+            await BackUpCorruptFileAsync(backupPath, cancellationToken).ConfigureAwait(false);
+            var recovered = CreateInitialSnapshot();
+            await PersistToFileAsync(recovered, cancellationToken).ConfigureAwait(false);
+            _initialized = true;
+            _logger.LogError(ex,
+                "Corrupted JSON storage copied from '{FilePath}' to '{BackupPath}' before replacement.",
+                _filePath, backupPath);
+            return recovered;
         }
 
-        var items = JsonSerializer.Deserialize<List<TodoItem>>(
-            json, JsonOptions)
-            ?? throw new JsonException("JSON storage contains null.");
+        if (document is null)
+        {
+            // Seed only on first access. A later missing file retains the previous
+            // behavior of an empty snapshot without reseeding.
+            var items = _initialized ? new Dictionary<Guid, TodoItem>() : CreateInitialSnapshot();
+            if (!_initialized && _seedSampleData)
+            {
+                await PersistToFileAsync(items, cancellationToken).ConfigureAwait(false);
+            }
+            _initialized = true;
+            return items;
+        }
+
+        using (document)
+        {
+            // Mapping the already loaded JSON element is CPU work and performs
+            // no synchronous file I/O.
+            var items = ValidateSnapshot(document.RootElement);
+            cancellationToken.ThrowIfCancellationRequested();
+            _initialized = true;
+            return items;
+        }
+    }
+
+    private async Task<JsonDocument?> ReadDocumentAsync(CancellationToken cancellationToken)
+    {
+        string json;
+        try
+        {
+            // Preserve the text reader's BOM handling for existing stores.
+            json = await File.ReadAllTextAsync(_filePath, cancellationToken).ConfigureAwait(false);
+        }
+        catch (FileNotFoundException)
+        {
+            // Do not confuse an inaccessible store with an absent file.
+            return null;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        // Parsing is CPU work over the already loaded text. Keeping it separate
+        // from entity deserialization distinguishes syntax errors from invalid data.
+        return JsonDocument.Parse(json);
+    }
+
+    private Dictionary<Guid, TodoItem> ValidateSnapshot(JsonElement root)
+    {
+        List<TodoItem> items;
+        try
+        {
+            items = root.Deserialize<List<TodoItem>>(JsonOptions)
+                ?? throw new JsonException("JSON storage contains null.");
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException(
+                $"Invalid JSON storage at '{_filePath}'. Original preserved; inspect schema and explicit UserId ownership before retrying.", ex);
+        }
 
         var loaded = new Dictionary<Guid, TodoItem>();
-
         foreach (var item in items)
         {
             if (item is null)
-            {
-                throw new JsonException(
-                    "JSON storage contains a null todo item.");
-            }
-
-            if (string.IsNullOrWhiteSpace(item.Title))
-            {
-                throw new JsonException(
-                    $"JSON storage contains todo item {item.Id} without a title.");
-            }
-
-            if (item.Version < 1)
-            {
-                throw new JsonException(
-                    $"JSON storage contains todo item {item.Id} with invalid version {item.Version}.");
-            }
-
+                throw new InvalidDataException("JSON storage contains a null todo item. Original preserved.");
+            TodoItemValidation.Validate(item);
             if (!loaded.TryAdd(item.Id, item))
-            {
-                throw new JsonException(
-                    $"JSON storage contains duplicate ID {item.Id}.");
-            }
+                throw new InvalidDataException($"JSON storage contains duplicate ID {item.Id}. Original preserved.");
         }
-
-        _items.Clear();
-
-        foreach (var item in loaded.Values)
-        {
-            _items[item.Id] = item;
-        }
+        return loaded;
     }
 
-    /// <summary>
-    /// Executes a synchronized read-modify-write operation.
-    /// Prevents concurrent processes from overwriting each other's changes.
-    /// Restores the previous in-memory state if the operation fails.
-    /// </summary>
-    private TResult ExecuteWrite<TResult>(
-        Func<(TResult Result, bool Changed)> mutation,
-        CancellationToken cancellationToken = default)
+    private Dictionary<Guid, TodoItem> CreateInitialSnapshot() => _seedSampleData
+        ? TodoSampleData.Create(_timeProvider.GetUtcNow()).ToDictionary(item => item.Id)
+        : new Dictionary<Guid, TodoItem>();
+
+    private async Task BackUpCorruptFileAsync(string backupPath, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(mutation);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        lock (FileLock)
-        {
-            using var processLock = AcquireCrossProcessLock(cancellationToken);
-
-            ReloadFromFile();
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var previousState = _items.Values
-                .Select(item => item.Clone())
-                .ToList();
-
-            try
-            {
-                var (result, changed) = mutation();
-
-                if (changed)
-                {
-                    PersistToFile();
-                }
-
-                return result;
-            }
-            catch
-            {
-                _items.Clear();
-
-                foreach (var item in previousState)
-                {
-                    _items[item.Id] = item;
-                }
-
-                throw;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Writes the current state to the JSON file through a temporary file.
-    /// Must be called while holding both storage locks.
-    /// </summary>
-    private void PersistToFile()
-    {
-        var directory = Path.GetDirectoryName(_filePath);
-
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        var itemsList = _items.Values
-            .Select(item => item.Clone())
-            .ToList();
-
-        var json = JsonSerializer.Serialize(
-            itemsList,
-            JsonOptions);
-
-        var tempFilePath = _filePath + "." +
-            Guid.NewGuid().ToString("N") + ".tmp";
-
+        var tempPath = backupPath + ".tmp";
         try
         {
-            File.WriteAllText(tempFilePath, json);
+            await using (var source = new FileStream(_filePath, FileMode.Open, FileAccess.Read,
+                FileShare.Read, 4096, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            await using (var destination = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write,
+                FileShare.None, 4096, FileOptions.Asynchronous))
+            {
+                await source.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
+                await destination.FlushAsync(cancellationToken).ConfigureAwait(false);
+            }
 
-            File.Move(
-                tempFilePath,
-                _filePath,
-                overwrite: true);
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(tempPath, backupPath);
         }
         finally
         {
-            // Remove an unfinished temporary file if persistence fails.
-            try
+            DeleteTemporaryFile(tempPath);
+        }
+    }
+
+    /// <summary>Executes one operation under both locks, using a private snapshot.</summary>
+    private async Task<TResult> ExecuteAsync<TResult>(
+        Func<Dictionary<Guid, TodoItem>, (TResult Result, bool Changed)> operation,
+        CancellationToken cancellationToken)
+    {
+        await FileGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            using var processLock = await AcquireCrossProcessLockAsync(cancellationToken)
+                .ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            var items = await LoadSnapshotAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var (result, changed) = operation(items);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (changed)
             {
-                File.Delete(tempFilePath);
+                await PersistToFileAsync(items, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception ex) when (
-                ex is IOException or UnauthorizedAccessException)
+
+            // No cancellation check after commit: a successful mutation stays successful.
+            // Failed operations simply discard their private snapshot.
+            return result;
+        }
+        finally
+        {
+            FileGate.Release();
+        }
+    }
+
+    /// <summary>Writes a temporary snapshot and atomically replaces the storage file.</summary>
+    private async Task PersistToFileAsync(
+        Dictionary<Guid, TodoItem> items, CancellationToken cancellationToken)
+    {
+        var tempFilePath = _filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await using (var stream = new FileStream(tempFilePath, FileMode.CreateNew,
+                FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous))
             {
-                _logger.LogWarning(
-                    ex,
-                    "Could not delete temporary JSON file '{FilePath}'.",
-                    tempFilePath);
+                await JsonSerializer.SerializeAsync(stream, items.Values.ToList(), JsonOptions,
+                    cancellationToken).ConfigureAwait(false);
+                await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
+
+            // Same-directory rename is the commit point. There is no async File.Move API.
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(tempFilePath, _filePath, overwrite: true);
+        }
+        finally
+        {
+            DeleteTemporaryFile(tempFilePath);
+        }
+    }
+
+    private void DeleteTemporaryFile(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Could not delete temporary JSON file '{FilePath}'.", path);
         }
     }
 
@@ -312,181 +303,106 @@ public sealed class JsonFileTodoRepository : ITodoRepository
     public Task<IReadOnlyList<TodoItem>> GetAllAsync(
         bool? isCompleted = null,
         string? userId = null,
-        CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        lock (FileLock)
-        {
-            using var processLock = AcquireCrossProcessLock(cancellationToken);
-            ReloadFromFile();
-
-            IReadOnlyList<TodoItem> result = _items.Values
-                .ApplyListQuery(isCompleted, userId)
-                .Select(item => item.Clone())
-                .ToList();
-
-            return Task.FromResult(result);
-        }
-    }
+        CancellationToken cancellationToken = default) =>
+        ExecuteAsync<IReadOnlyList<TodoItem>>(items =>
+            (items.Values.ApplyListQuery(isCompleted, userId).Select(item => item.Clone()).ToList(), false),
+            cancellationToken);
 
     /// <inheritdoc />
-    public Task<TodoItem?> GetByIdAsync(
-        Guid id,
-        CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        lock (FileLock)
-        {
-            using var processLock = AcquireCrossProcessLock(cancellationToken);
-            ReloadFromFile();
-
-            return Task.FromResult(
-                _items.TryGetValue(id, out var item)
-                    ? item.Clone()
-                    : null);
-        }
-    }
+    public Task<TodoItem?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        ExecuteAsync<TodoItem?>(items =>
+            (items.TryGetValue(id, out var item) ? item.Clone() : null, false), cancellationToken);
 
     /// <inheritdoc />
-    public Task<TodoItem> AddAsync(
-        TodoItem item,
-        CancellationToken cancellationToken = default)
+    public async Task<TodoItem> AddAsync(TodoItem item, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(item);
-
+        cancellationToken.ThrowIfCancellationRequested();
         var stored = item.Clone();
+        TodoItemValidation.Validate(stored);
 
-        var created = ExecuteWrite(() =>
+        return await ExecuteAsync(items =>
         {
-            if (!_items.TryAdd(stored.Id, stored))
+            if (!items.TryAdd(stored.Id, stored))
             {
-                throw new InvalidOperationException(
-                    $"A todo item with ID {stored.Id} already exists.");
+                throw new InvalidOperationException($"A todo item with ID {stored.Id} already exists.");
             }
-
-            return (Result: stored.Clone(), Changed: true);
-        }, cancellationToken);
-
-        return Task.FromResult(created);
+            return (stored.Clone(), true);
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<TodoItem>> AddRangeAsync(
-        IReadOnlyList<TodoItem> items,
-        CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<TodoItem>> AddRangeAsync(
+        IReadOnlyList<TodoItem> items, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(items);
-
+        cancellationToken.ThrowIfCancellationRequested();
         var stored = items.Select(item =>
         {
             ArgumentNullException.ThrowIfNull(item);
-            return item.Clone();
+            var snapshot = item.Clone();
+            TodoItemValidation.Validate(snapshot);
+            return snapshot;
         }).ToList();
 
-        IReadOnlyList<TodoItem> created = ExecuteWrite(() =>
+        return await ExecuteAsync<IReadOnlyList<TodoItem>>(snapshot =>
         {
             var ids = new HashSet<Guid>();
-
             foreach (var item in stored)
             {
-                if (!ids.Add(item.Id) || _items.ContainsKey(item.Id))
+                if (!ids.Add(item.Id) || snapshot.ContainsKey(item.Id))
                 {
-                    throw new InvalidOperationException(
-                        $"A todo item with ID {item.Id} already exists.");
+                    throw new InvalidOperationException($"A todo item with ID {item.Id} already exists.");
                 }
             }
 
             foreach (var item in stored)
             {
-                _items[item.Id] = item;
+                snapshot[item.Id] = item;
             }
 
-            IReadOnlyList<TodoItem> result = stored
-                .Select(item => item.Clone())
-                .ToList();
-
-            return (Result: result, Changed: stored.Count > 0);
-        }, cancellationToken);
-
-        return Task.FromResult(created);
+            return (stored.Select(item => item.Clone()).ToList(), stored.Count > 0);
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public Task<bool> UpdateAsync(
-        TodoItem item,
-        CancellationToken cancellationToken = default)
+    public async Task<bool> UpdateAsync(TodoItem item, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(item);
-
+        cancellationToken.ThrowIfCancellationRequested();
         var replacement = item.Clone();
+        TodoItemValidation.Validate(replacement);
 
-        var updated = ExecuteWrite(() =>
+        var updated = await ExecuteAsync(items =>
         {
-            if (!_items.TryGetValue(replacement.Id, out var existing))
-            {
-                return (Result: false, Changed: false);
-            }
-
+            if (!items.TryGetValue(replacement.Id, out var existing))
+                return (false, false);
             if (existing.Version != replacement.Version)
             {
-                throw new TodoConcurrencyException(
-                    replacement.Id,
-                    replacement.Version,
-                    existing.Version);
+                throw new TodoConcurrencyException(replacement.Id, replacement.Version, existing.Version);
             }
 
             replacement.Version = checked(existing.Version + 1);
-
-            _items[replacement.Id] = replacement;
-
-            return (Result: true, Changed: true);
-        }, cancellationToken);
+            items[replacement.Id] = replacement;
+            return (true, true);
+        }, cancellationToken).ConfigureAwait(false);
 
         if (updated)
         {
             item.Version = replacement.Version;
         }
-
-        return Task.FromResult(updated);
+        return updated;
     }
 
     /// <inheritdoc />
-    public Task<bool> DeleteAsync(
-        Guid id,
-        CancellationToken cancellationToken = default)
-    {
-        var deleted = ExecuteWrite(() =>
+    public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(items =>
         {
-            var removed = _items.Remove(id);
-
-            return (Result: removed, Changed: removed);
+            var removed = items.Remove(id);
+            return (removed, removed);
         }, cancellationToken);
 
-        return Task.FromResult(deleted);
-    }
-
     /// <inheritdoc />
-    public Task<int> CountAsync(
-        CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        lock (FileLock)
-        {
-            using var processLock = AcquireCrossProcessLock(cancellationToken);
-            ReloadFromFile();
-
-            return Task.FromResult(_items.Count);
-        }
-    }
-
-    private void Seed()
-    {
-        foreach (var item in TodoSampleData.Create(_timeProvider.GetUtcNow()))
-        {
-            _items[item.Id] = item;
-        }
-    }
+    public Task<int> CountAsync(CancellationToken cancellationToken = default) =>
+        ExecuteAsync(items => (items.Count, false), cancellationToken);
 }

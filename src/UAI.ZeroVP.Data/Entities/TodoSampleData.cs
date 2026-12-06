@@ -28,11 +28,12 @@ internal static class TodoSampleData
     {
         Id = Guid.NewGuid(),
         Title = title,
+        UserId = "sample-user",
         Description = description,
         Priority = priority,
         IsCompleted = isCompleted,
         CreatedAtUtc = createdAtUtc,
         CompletedAtUtc = isCompleted ? createdAtUtc.AddHours(1) : null,
-        UpdatedAtUtc = createdAtUtc
+        UpdatedAtUtc = isCompleted ? createdAtUtc.AddHours(1) : createdAtUtc
     };
 }

@@ -56,7 +56,6 @@ The tests verify selected behavior of `TodosController`, including:
 
 The controller tests use the real `InMemoryTodoRepository` with sample data disabled and `NullLogger`, keeping the tests lightweight without requiring a running web server.
 
-## Running the tests
 ## MCP integration tests
 
 Location:
@@ -72,8 +71,29 @@ The tests verify real MCP communication over Streamable HTTP using the official 
 - unchanged storage contents and versions after tool calls,
 - `/mcp` returning `404` on a running API when MCP is disabled in `Development` or enabled outside `Development`.
 
-Each test class starts the API on a free loopback port (`127.0.0.1`) with a startup timeout. The server uses an isolated temporary JSON file seeded with 100 deterministic todos (40 for `user-a`, 40 for `user-b`, 20 without a user, each group split evenly into completed and incomplete items). The server is stopped and temporary data are deleted even when tests fail. No manually started API, MCP Inspector or AI client is required.
+Each test class starts the API on a free loopback port (`127.0.0.1`) with a startup timeout. The server uses an isolated temporary JSON file seeded with 100 deterministic todos (40 for `user-a`, 40 for `user-b`, 20 for `user-c`, each group split evenly into completed and incomplete items). The server is stopped and temporary data are deleted even when tests fail. No manually started API, MCP Inspector or AI client is required.
+
+## Running the tests
+
 From the repository root:
 
 ```powershell
 dotnet test UAI.ZeroVP.sln
+```
+
+## T3-33 corrective hardening
+
+The regression tests cover:
+
+- Optimistic concurrency and version/snapshot interleavings.
+- Domain invariants and mandatory ownership in both repositories.
+- Lazy JSON storage initialization and invalid imported data.
+- Cancellation before initialization, during lock acquisition and during recovery.
+- Non-contention lock failures and failed atomic replacement (Windows-specific replacement test).
+- Rejection of partial batch insertion when an existing ID is encountered.
+- REST response media types and OpenAPI snapshot consistency.
+- Existing MCP protocol, gating and read-only behavior, with improved test startup and cleanup handling.
+
+The standalone Windows multi-process script verifies seven checks, including a synchronized same-version update race with exactly one successful writer and one HTTP 409 response. The Docker verification complements the automated tests with three independent API containers sharing persistent JSON storage.
+
+See [T3-33 status](../docs/t3-33-status.md) for verification results and remaining coverage limitations.

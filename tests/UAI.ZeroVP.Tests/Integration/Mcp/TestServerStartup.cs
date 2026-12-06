@@ -31,18 +31,14 @@ internal static class TestServerStartup
             return;
         }
 
-        var finished = await Task.WhenAny(startupTask, Task.Delay(Timeout))
-            == startupTask;
-
-        if (!finished)
+        try
         {
-            throw new InvalidOperationException(
-                "Server startup is still running after the timeout; " +
-                "the factory was not disposed to avoid disposing it during startup.");
+            await startupTask.WaitAsync(Timeout);
         }
-
-        // Startup has stopped. Observe a possible startup exception
-        // (already reported by the failing test) so it is not unobserved.
-        _ = startupTask.Exception;
+        catch when (startupTask.IsCompleted)
+        {
+            // Observe the completed startup failure; its original caller reports it.
+            _ = startupTask.Exception;
+        }
     }
 }

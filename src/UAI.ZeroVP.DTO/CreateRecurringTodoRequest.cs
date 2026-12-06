@@ -19,11 +19,12 @@ public sealed record CreateRecurringTodoRequest : IValidatableObject
     public string? Description { get; init; }
 
     /// <summary>
-    /// Optional user identifier, maximum 100 characters.
+    /// Required user identifier, 1–100 characters.
     /// Applied to every created occurrence. Not an authentication credential.
     /// </summary>
-    [StringLength(100, ErrorMessage = "User ID cannot exceed 100 characters.")]
-    public string? UserId { get; init; }
+    [Required(AllowEmptyStrings = false, ErrorMessage = "User ID is required.")]
+    [StringLength(100, MinimumLength = 1, ErrorMessage = "User ID must be between 1 and 100 characters.")]
+    public string UserId { get; init; } = string.Empty;
 
     /// <summary>Todo priority (Low, Normal or High). Defaults to Normal.</summary>
     [EnumDataType(typeof(TodoPriority), ErrorMessage = "Invalid priority value.")]

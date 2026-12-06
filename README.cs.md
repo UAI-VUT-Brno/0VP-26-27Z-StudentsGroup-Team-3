@@ -112,11 +112,14 @@ Prostředí `LoadTest` používá `InMemoryTodoRepository` pro výkonnostní HTT
 
 Chybové odpovědi používají standardní ASP.NET Core `ProblemDetails`.
 
-`POST /api/todos/repeat` přijímá název, volitelný popis, volitelné `userId`, prioritu, UTC termín `firstDueAtUtc` a `repeatCount` (1–52 dalších týdenních opakování). Každý výskyt má své ID.
+`POST /api/todos/repeat` přijímá název, volitelný popis, povinné `userId`, prioritu, UTC termín `firstDueAtUtc` a `repeatCount` (1–52 dalších týdenních opakování). Každý výskyt má své ID.
 
 ### Identifikace uživatele
 
-Úkol lze přiřadit uživateli volitelným polem `userId` (nejvýše 100 znaků) v těle `POST /api/todos`, `POST /api/todos/repeat` a `PUT /api/todos/{id}`. Jde o jednoduchý štítek, ne o autentizaci. `GET /api/todos?userId=karel` vrátí jen úkoly daného uživatele („Moje úkoly“); porovnání je přesné, rozlišuje velikost písmen a lze ho kombinovat s `isCompleted`. Podrobnosti popisuje [dokumentace OpenAPI](docs/OpenAPI.md) (v angličtině).
+Každý úkol musí mít neprázdné pole `userId` (1–100 znaků) v těle `POST /api/todos`, `POST /api/todos/repeat` a `PUT /api/todos/{id}`. Jde o jednoduchý štítek, ne o autentizaci. `GET /api/todos?userId=karel` vrátí jen úkoly daného uživatele („Moje úkoly“); porovnání je přesné, rozlišuje velikost písmen a lze ho kombinovat s `isCompleted`. Podrobnosti popisuje [dokumentace OpenAPI](docs/OpenAPI.md) (v angličtině).
+
+
+Stávající JSON bez platného vlastníka zůstane zachován a jeho načtení selže; před spuštěním proveďte zálohovanou offline migraci s explicitními skutečnými vlastníky. REST a MCP nemají autentizaci; demo porty ponechte na loopbacku nebo důvěryhodné izolované síti. `/health` je kontrola dostupnosti procesu, nikoli připravenosti úložiště.
 
 ### Optimistic concurrency
 
@@ -125,6 +128,7 @@ Každý úkol obsahuje hodnotu `version`, která začíná na `1`. Úspěšné a
 ```json
 {
   "title": "Updated task",
+  "userId": "demo-user",
   "description": "Example update",
   "priority": "Normal",
   "isCompleted": false,
@@ -168,7 +172,7 @@ Vytvoř úkol přes instanci A a ihned ho načti přes B:
 ```powershell
 $task = Invoke-RestMethod -Uri http://127.0.0.1:5258/api/todos `
     -Method Post -ContentType "application/json" `
-    -Body '{"title":"Shared storage test","priority":"Normal"}'
+    -Body '{"title":"Shared storage test","userId":"demo-user","priority":"Normal"}'
 Invoke-RestMethod "http://127.0.0.1:5259/api/todos/$($task.id)"
 ```
 

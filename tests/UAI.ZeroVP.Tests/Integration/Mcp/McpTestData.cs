@@ -7,7 +7,7 @@ namespace UAI.ZeroVP.Tests.Integration.Mcp;
 
 /// <summary>
 /// 100 deterministic todos used by the MCP integration tests:
-/// 40 for user-a, 40 for user-b and 20 without a user,
+/// 40 for user-a, 40 for user-b and 20 for user-c,
 /// each group split evenly into completed and incomplete items.
 /// </summary>
 public static class McpTestData
@@ -56,7 +56,7 @@ public static class McpTestData
 
         AddGroup(items, 'a', UserA, completed: 20, incomplete: 20);
         AddGroup(items, 'b', UserB, completed: 20, incomplete: 20);
-        AddGroup(items, 'c', userId: null, completed: 10, incomplete: 10);
+        AddGroup(items, 'c', userId: "user-c", completed: 10, incomplete: 10);
 
         return items;
     }
@@ -64,7 +64,7 @@ public static class McpTestData
     private static void AddGroup(
         List<TodoItem> items,
         char idPrefix,
-        string? userId,
+        string userId,
         int completed,
         int incomplete)
     {
@@ -77,7 +77,7 @@ public static class McpTestData
             items.Add(new TodoItem
             {
                 Id = Guid.Parse($"{idPrefix}0000000-0000-0000-0000-{n:D12}"),
-                Title = $"{userId ?? "no-user"} {(isCompleted ? "completed" : "open")} {n:D2}",
+                Title = $"{userId} {(isCompleted ? "completed" : "open")} {n:D2}",
                 Description = $"MCP test todo {idPrefix}{n:D2}",
                 UserId = userId,
                 Priority = (TodoPriority)(n % 3),

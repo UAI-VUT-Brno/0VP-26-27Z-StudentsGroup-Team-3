@@ -88,7 +88,7 @@ Repository behavior:
 
 - A new todo starts with `Version = 1`.
 - `UpdateAsync` compares the supplied version with the stored one. On a mismatch it throws `TodoConcurrencyException` and changes no stored data. On success it increments the version by exactly 1, using `checked(existing.Version + 1)`.
-- The check and the increment happen inside the repository, atomically with the write. Controllers never compare versions themselves.
+- The check and the increment happen inside the repository, atomically with the write. Controllers must compare the client version with the snapshot before mapping a PUT request, and must never overwrite that snapshot version. The repository still makes the atomic commit-time check.
 - Every response DTO exposes the current `Version`.
 
 Which operations use a client-supplied version:
@@ -122,7 +122,10 @@ All errors use ProblemDetails (RFC 9457), configured with `AddProblemDetails()` 
 - Validate input with DataAnnotations on DTOs (`[Required]`, `[StringLength]`, `[Range]`, `[EnumDataType]`) and use clear `ErrorMessage` texts. Existing limits: title 1–200, description 1000, user ID 100 characters.
 - Do not mark DTO properties with the `required` keyword when they have a `[Required]` attribute; the reason is documented in `CreateTodoItemRequest.Title`.
 - Trim text input in the mapper. Convert empty or whitespace-only optional text to `null`.
-- Normalize user IDs only with `TodoMapper.NormalizeUserId`.
+- Write DTOs and stored/response todos require a nonblank `UserId` of 1–100 characters. Only the list filter remains optional; use the mapper to normalize it. Never fabricate real owners, silently reset legacy data or weaken validation during migration.
+- Both repositories enforce ID, title, owner, description length, defined priority, positive version and completion/timestamp invariants on writes; JSON reload enforces the same rules. Reject invalid snapshots before mutation.
+- No production `Thread.Sleep`, busy waiting, synchronous-over-async or `Task.Run` used to hide blocking I/O. Prefer genuine asynchronous file I/O and cancellable gates, with cross-process exclusion across the full JSON transaction. Do not introduce timed retry or fail-fast contention without explicit approval and platform evidence. T3-33 approves exactly one production `Task.Delay` call site in `JsonFileTodoRepository.AcquireCrossProcessLockAsync`: retry only positively identified sharing conflicts, at intervals of at most 50 ms, within a 10-second acquisition budget, observing cancellation and retaining the last storage exception on timeout. No blanket I/O retries or additional timed polling are approved. Short synchronous metadata/rename operations are legitimate; completed tasks in memory-only repositories and standard .NET interfaces are not blanket violations. Test watchdogs are not polling.
+- Preserve the original storage file until atomic replacement succeeds; fail closed for schema/validation errors. Check cancellation before commit and do not report a committed operation as canceled.
 - Keep `IsCompleted` and `CompletedAtUtc` consistent; change them only through `SetCompletionState`.
 - Multi-item writes must be atomic (`AddRangeAsync`): either all items are stored or none.
 
@@ -132,7 +135,7 @@ When an endpoint, DTO, MCP tool or configuration option changes, update the matc
 
 | Change | Documentation |
 |---|---|
-| REST endpoints or DTOs | `docs/OpenAPI.md` |
+| REST endpoints or DTOs | `docs/OpenAPI.md`, `docs/openapi.json` (regenerated) |
 | MCP tools | `docs/mcp.md` |
 | Storage or multi-instance behavior | `docs/multi-instance.md` |
 | Setup, configuration or usage | `README.md` and `README.cs.md` |

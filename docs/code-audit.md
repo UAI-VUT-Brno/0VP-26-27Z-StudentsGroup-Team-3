@@ -198,3 +198,15 @@ The remaining findings are consolidated with the results of independent audits i
 1. **Use `application/problem+json` for error responses (A07).** Remove the class-level `[Produces("application/json")]` or restrict it to success responses, regenerate `docs/openapi.json` and update the tests that assert the media type.
 2. **Due dates for regular todos (A08).** Add an optional `dueAtUtc` to the create and update requests with UTC validation, define its full-update semantics, and regenerate `docs/openapi.json`.
 3. **Asynchronous JSON storage (A09, mandatory).** Replace `Thread.Sleep` and the synchronous file I/O with an awaitable in-process lock, `Task.Delay` and asynchronous file operations, and move the storage initialization from the constructor to the first operation.
+
+## T3-33 follow-up status
+
+The preceding sections record the historical T3-32 audit, including its original optional-owner contract and test counts.
+
+A09/D3 is corrected in T3-33 through asynchronous file I/O, first-access initialization, a cancellable process-local gate and the single approved bounded asynchronous delay for recognized cross-process lock contention.
+
+A02/G06/G07 extend validation and require explicit ownership. A08/G17 clarifies the existing PUT contract without adding a regular-todo due-date feature.
+
+A07/G16 is corrected with explicit approval: REST ProblemDetails responses use `application/problem+json` by default, successful JSON responses retain `application/json`, and the OpenAPI specification documents the canonical response media types. Runtime behavior, a regression test and specification consistency have been verified.
+
+See [T3-33 status](t3-33-status.md) for the current resolution matrix, verification evidence and remaining coverage limitations.

@@ -95,6 +95,7 @@ public class CreateRecurringTodoRequestTests
     private static CreateRecurringTodoRequest ValidRequest() => new()
     {
         Title = "Weekly meeting",
+        UserId = "test-user",
         Description = "Team sync",
         Priority = TodoPriority.Normal,
         FirstDueAtUtc = new DateTimeOffset(

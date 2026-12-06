@@ -25,6 +25,7 @@ Content-Type: application/json
 
 {
   "title": "Try docker build",
+  "userId": "demo-user",
   "description": "Build an image using multi-stage Dockerfile.",
   "priority": "High"
 }
@@ -35,6 +36,7 @@ Content-Type: application/json
 
 {
   "title": "",
+  "userId": "demo-user",
   "priority": "High"
 }
 

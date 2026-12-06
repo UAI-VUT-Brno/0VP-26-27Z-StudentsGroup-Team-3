@@ -18,8 +18,8 @@ public sealed class TodoItem
     /// <summary>Optional detailed description.</summary>
     public string? Description { get; set; }
 
-    /// <summary>Optional identifier of the user the todo item belongs to.</summary>
-    public string? UserId { get; set; }
+    /// <summary>Required identifier of the user the todo item belongs to.</summary>
+    public string UserId { get; set; } = string.Empty;
 
     /// <summary>Priority of the todo item.</summary>
     public TodoPriority Priority { get; set; } = TodoPriority.Normal;

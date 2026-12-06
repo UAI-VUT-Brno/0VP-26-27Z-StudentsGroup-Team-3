@@ -216,13 +216,13 @@ public sealed class JsonFileMultiInstanceTests
             storage.FilePath,
             corruptedContent);
 
-        await Assert.ThrowsAsync<JsonException>(
+        await Assert.ThrowsAnyAsync<JsonException>(
             async () =>
             {
                 await repository.GetAllAsync();
             });
 
-        await Assert.ThrowsAsync<JsonException>(
+        await Assert.ThrowsAnyAsync<JsonException>(
             async () =>
             {
                 await repository.AddAsync(
@@ -253,6 +253,7 @@ public sealed class JsonFileMultiInstanceTests
         {
             Id = Guid.NewGuid(),
             Title = title,
+            UserId = "test-user",
             Description = null,
             Priority = TodoPriority.Normal,
             IsCompleted = false,
