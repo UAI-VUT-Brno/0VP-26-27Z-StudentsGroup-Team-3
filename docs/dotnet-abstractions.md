@@ -59,7 +59,7 @@ The comparer is stateless and exposed as a singleton (`TodoItemListOrderComparer
 
 ### Shared list query
 
-The filters `isCompleted` and `userId` were also duplicated. The internal extension method `ApplyListQuery` (`src/UAI.ZeroVP.Data/Entities/TodoItemQueryExtensions.cs`) applies both filters and the list order. Both repositories call it, so filtering and ordering are defined once. The method is internal because it is an implementation detail of the Data layer, not part of its public contract.
+The filters `isCompleted` and `userId` were also duplicated. The internal extension method `ApplyListQuery` (`src/UAI.ZeroVP.Data/Entities/TodoItemQueryExtensions.cs`) applies both filters, the optional `priority` filter added in T3-36 and the list order. Both repositories call it, so filtering and ordering are defined once. The method is internal because it is an implementation detail of the Data layer, not part of its public contract.
 
 ### `System.Threading.Lock`
 

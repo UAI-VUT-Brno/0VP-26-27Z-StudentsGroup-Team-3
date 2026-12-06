@@ -37,8 +37,8 @@
         "tags": [
           "Todos"
         ],
-        "summary": "Returns a list of todos, optionally filtered by completion status and user.",
-        "description": "Both filters are optional and can be combined.\r\nUser identifiers are matched exactly and are case-sensitive.\r\nAn empty or whitespace-only user identifier is ignored.",
+        "summary": "Returns a list of todos, optionally filtered by completion status, user and priority.",
+        "description": "All filters are optional and can be combined.\r\nUser identifiers are matched exactly and are case-sensitive.\r\nAn empty or whitespace-only user identifier is ignored.",
         "parameters": [
           {
             "name": "isCompleted",
@@ -54,6 +54,14 @@
             "description": "Optional user identifier (\"My Tasks\"); omit for todos of all users.",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "description": "Optional priority filter (Low, Normal, High); omit for all priorities.",
+            "schema": {
+              "$ref": "#/components/schemas/TodoPriority"
             }
           }
         ],
