@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using UAI.ZeroVP.Data.Abstractions;
 using UAI.ZeroVP.Data.Entities;
+using UAI.ZeroVP.DTO;
 
 namespace UAI.ZeroVP.Data.Json;
 
@@ -303,9 +304,10 @@ public sealed class JsonFileTodoRepository : ITodoRepository
     public Task<IReadOnlyList<TodoItem>> GetAllAsync(
         bool? isCompleted = null,
         string? userId = null,
+        TodoPriority? priority = null,
         CancellationToken cancellationToken = default) =>
         ExecuteAsync<IReadOnlyList<TodoItem>>(items =>
-            (items.Values.ApplyListQuery(isCompleted, userId).Select(item => item.Clone()).ToList(), false),
+            (items.Values.ApplyListQuery(isCompleted, userId, priority).Select(item => item.Clone()).ToList(), false),
             cancellationToken);
 
     /// <inheritdoc />

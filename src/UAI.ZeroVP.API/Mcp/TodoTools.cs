@@ -44,7 +44,7 @@ public sealed class TodoTools
         var items = await repository.GetAllAsync(
             isCompleted,
             TodoMapper.NormalizeUserId(userId),
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
         return new TodoListResult(
             items.Select(item => item.ToDto()).ToArray());

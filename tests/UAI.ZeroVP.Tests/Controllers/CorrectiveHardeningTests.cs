@@ -114,7 +114,8 @@ public sealed class CorrectiveHardeningTests
             return snapshot;
         }
         public Task<IReadOnlyList<TodoItem>> GetAllAsync(bool? isCompleted = null, string? userId = null,
-            CancellationToken cancellationToken = default) => inner.GetAllAsync(isCompleted, userId, cancellationToken);
+            TodoPriority? priority = null, CancellationToken cancellationToken = default) =>
+            inner.GetAllAsync(isCompleted, userId, priority, cancellationToken);
         public Task<TodoItem> AddAsync(TodoItem item, CancellationToken cancellationToken = default) => inner.AddAsync(item, cancellationToken);
         public Task<IReadOnlyList<TodoItem>> AddRangeAsync(IReadOnlyList<TodoItem> items, CancellationToken cancellationToken = default) => inner.AddRangeAsync(items, cancellationToken);
         public Task<bool> UpdateAsync(TodoItem item, CancellationToken cancellationToken = default) => inner.UpdateAsync(item, cancellationToken);

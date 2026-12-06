@@ -33,6 +33,7 @@ public class TodosControllerTests
             var result = await controller.GetAll(
             isCompleted: null,
             userId: null,
+            priority: null,
             cancellationToken: CancellationToken.None);
 
         // Assert

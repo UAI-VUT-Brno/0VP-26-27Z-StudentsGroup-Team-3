@@ -1,5 +1,6 @@
 ﻿using UAI.ZeroVP.Data.Abstractions;
 using UAI.ZeroVP.Data.Entities;
+using UAI.ZeroVP.DTO;
 
 namespace UAI.ZeroVP.Data.InMemory;
 
@@ -42,6 +43,7 @@ public sealed class InMemoryTodoRepository : ITodoRepository
     public Task<IReadOnlyList<TodoItem>> GetAllAsync(
         bool? isCompleted = null,
         string? userId = null,
+        TodoPriority? priority = null,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -50,7 +52,7 @@ public sealed class InMemoryTodoRepository : ITodoRepository
         {
             cancellationToken.ThrowIfCancellationRequested();
             IReadOnlyList<TodoItem> result = _items.Values
-                .ApplyListQuery(isCompleted, userId)
+                .ApplyListQuery(isCompleted, userId, priority)
                 .Select(item => item.Clone())
                 .ToList();
 
