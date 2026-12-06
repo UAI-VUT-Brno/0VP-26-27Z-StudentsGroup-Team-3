@@ -14,6 +14,7 @@ public class TodoMapperTests
         var request = new CreateTodoItemRequest
         {
             Title = "  Test task  ",
+            UserId = "test-user",
             Description = "  Test description  ",
             Priority = TodoPriority.High
         };
@@ -41,6 +42,7 @@ public class TodoMapperTests
         var request = new CreateTodoItemRequest
         {
             Title = "Test task",
+            UserId = "test-user",
             Description = "   ",
             Priority = TodoPriority.Normal
         };
@@ -62,6 +64,7 @@ public class TodoMapperTests
         {
             Id = Guid.NewGuid(),
             Title = "Test task",
+            UserId = "test-user",
             Priority = TodoPriority.Normal,
             IsCompleted = false,
             CreatedAtUtc = now.AddHours(-1),
@@ -88,6 +91,7 @@ public class TodoMapperTests
         {
             Id = Guid.NewGuid(),
             Title = "Completed task",
+            UserId = "test-user",
             Priority = TodoPriority.Normal,
             IsCompleted = true,
             CreatedAtUtc = now.AddHours(-2),
@@ -115,6 +119,7 @@ public class TodoMapperTests
         {
             Id = Guid.NewGuid(),
             Title = "Old title",
+            UserId = "test-user",
             Description = "Old description",
             Priority = TodoPriority.Low,
             IsCompleted = false,
@@ -126,6 +131,7 @@ public class TodoMapperTests
         var request = new UpdateTodoItemRequest
         {
             Title = "  New title  ",
+            UserId = "test-user",
             Description = "  New description  ",
             Priority = TodoPriority.High,
             IsCompleted = true
@@ -212,6 +218,7 @@ public class TodoMapperTests
         {
             Id = Guid.NewGuid(),
             Title = "Done task",
+            UserId = "test-user",
             Priority = TodoPriority.Normal,
             IsCompleted = true,
             CreatedAtUtc = completedAtUtc.AddHours(-1),

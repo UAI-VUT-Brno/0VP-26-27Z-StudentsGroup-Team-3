@@ -74,7 +74,7 @@
           "400": {
             "description": "Invalid query parameter value.",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationProblemDetails"
                 }
@@ -124,7 +124,7 @@
           "400": {
             "description": "Request validation failed.",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationProblemDetails"
                 }
@@ -134,7 +134,7 @@
           "415": {
             "description": "Unsupported request media type.",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -178,7 +178,7 @@
           "404": {
             "description": "Todo item was not found or the ID is malformed.",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -240,7 +240,7 @@
           "400": {
             "description": "Request validation failed.",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationProblemDetails"
                 }
@@ -250,7 +250,7 @@
           "404": {
             "description": "Todo item was not found or the ID is malformed.",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -260,7 +260,7 @@
           "409": {
             "description": "The supplied todo version is outdated.",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -270,7 +270,7 @@
           "415": {
             "description": "Unsupported request media type.",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -299,15 +299,12 @@
         ],
         "responses": {
           "204": {
-            "description": "Todo item deleted successfully.",
-            "content": {
-              "application/json": { }
-            }
+            "description": "Todo item deleted successfully."
           },
           "404": {
             "description": "Todo item was not found or the ID is malformed.",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -362,7 +359,7 @@
           "400": {
             "description": "Request validation failed.",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationProblemDetails"
                 }
@@ -372,7 +369,7 @@
           "415": {
             "description": "Unsupported request media type.",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -415,7 +412,7 @@
           "404": {
             "description": "Todo item was not found or the ID is malformed.",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -425,7 +422,7 @@
           "409": {
             "description": "The todo was modified by another operation.",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
@@ -469,6 +466,7 @@
       "CreateRecurringTodoRequest": {
         "required": [
           "title",
+          "userId",
           "firstDueAtUtc",
           "repeatCount"
         ],
@@ -491,12 +489,9 @@
           },
           "userId": {
             "maxLength": 100,
-            "minLength": 0,
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Optional user identifier, maximum 100 characters.\r\nApplied to every created occurrence. Not an authentication credential."
+            "minLength": 1,
+            "type": "string",
+            "description": "Required user identifier, 1–100 characters.\r\nApplied to every created occurrence. Not an authentication credential."
           },
           "priority": {
             "description": "Todo priority (Low, Normal or High). Defaults to Normal.",
@@ -523,7 +518,8 @@
       },
       "CreateTodoItemRequest": {
         "required": [
-          "title"
+          "title",
+          "userId"
         ],
         "type": "object",
         "properties": {
@@ -544,12 +540,9 @@
           },
           "userId": {
             "maxLength": 100,
-            "minLength": 0,
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Optional user identifier, maximum 100 characters. Not an authentication credential."
+            "minLength": 1,
+            "type": "string",
+            "description": "Required user identifier, 1–100 characters. Not an authentication credential."
           },
           "priority": {
             "description": "Todo priority (Low, Normal or High). Defaults to Normal.",
@@ -648,7 +641,8 @@
       "TodoItemDto": {
         "required": [
           "id",
-          "title"
+          "title",
+          "userId"
         ],
         "type": "object",
         "properties": {
@@ -669,11 +663,8 @@
             "description": "Optional detailed description."
           },
           "userId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Optional identifier of the user the todo item belongs to."
+            "type": "string",
+            "description": "Required identifier of the user the todo item belongs to."
           },
           "priority": {
             "description": "Priority of the todo item.",
@@ -727,6 +718,7 @@
       "UpdateTodoItemRequest": {
         "required": [
           "title",
+          "userId",
           "version"
         ],
         "type": "object",
@@ -748,12 +740,9 @@
           },
           "userId": {
             "maxLength": 100,
-            "minLength": 0,
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "Optional user identifier, maximum 100 characters. Omit to remove the assignment."
+            "minLength": 1,
+            "type": "string",
+            "description": "Required user identifier, 1–100 characters."
           },
           "priority": {
             "description": "Todo priority (Low, Normal or High). Defaults to Normal.",

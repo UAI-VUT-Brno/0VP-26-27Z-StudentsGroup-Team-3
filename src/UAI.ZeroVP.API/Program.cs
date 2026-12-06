@@ -123,7 +123,40 @@ builder.Services.AddOpenApi(options =>
     // <param name="request"> of the corresponding TodosController actions.
     options.AddOperationTransformer((operation, context, cancellationToken) =>
     {
+        // HTTP 204 never has a response body, regardless of controller-level Produces.
+        if (operation.Responses is not null &&
+            operation.Responses.TryGetValue("204", out var noContent) &&
+            noContent is OpenApiResponse response)
+        {
+            response.Content?.Clear();
+        }
+
         var routeValues = context.Description.ActionDescriptor.RouteValues;
+
+        // Document the canonical response media types of the REST API.
+        if (routeValues.TryGetValue("controller", out var todoControllerName) &&
+            string.Equals(todoControllerName, "Todos", StringComparison.Ordinal) &&
+            operation.Responses is not null)
+        {
+            foreach (var entry in operation.Responses)
+            {
+                var mediaType = entry.Key switch
+                {
+                    "200" or "201" => "application/json",
+                    "400" or "404" or "409" or "415" => "application/problem+json",
+                    _ => null
+                };
+
+                if (mediaType is not null &&
+                    entry.Value is OpenApiResponse todoResponse &&
+                    todoResponse.Content is not null &&
+                    todoResponse.Content.TryGetValue("application/json", out var jsonMedia))
+                {
+                    todoResponse.Content.Clear();
+                    todoResponse.Content[mediaType] = jsonMedia;
+                }
+            }
+        }
 
         if (operation.RequestBody is OpenApiRequestBody requestBody &&
             routeValues.TryGetValue("controller", out var controllerName) &&

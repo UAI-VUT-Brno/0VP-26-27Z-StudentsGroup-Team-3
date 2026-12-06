@@ -50,7 +50,7 @@ documented response status codes in the OpenAPI specification.
 ### Health Check
 
 `GET /health` reports the current application health status
-as a plain-text response.
+as a plain-text liveness response. It does not check storage readiness.
 
 - `200 OK`: Healthy or degraded.
 - `503 Service Unavailable`: Unhealthy.
@@ -88,6 +88,7 @@ The total number of created items is `repeatCount + 1`.
 ```json
 {
   "title": "Weekly team meeting",
+  "userId": "demo-user",
   "description": "Project status meeting",
   "priority": "High",
   "firstDueAtUtc": "2026-10-20T10:00:00Z",
@@ -101,7 +102,7 @@ The total number of created items is `repeatCount + 1`.
 |---|---|
 | `title` | Required, 1–200 characters |
 | `description` | Optional, maximum 1000 characters |
-| `userId` | Optional, maximum 100 characters |
+| `userId` | Required, nonblank, 1–100 characters |
 | `priority` | Valid TodoPriority value; defaults to Normal |
 | `firstDueAtUtc` | Required, valid UTC date and time (offset +00:00) |
 | `repeatCount` | Required integer between 1 and 52 |
@@ -124,7 +125,7 @@ Example response (IDs and creation timestamps are illustrative):
     "id": "c7c1d760-1234-4567-8901-111111111111",
     "title": "Weekly team meeting",
     "description": "Project status meeting",
-    "userId": null,
+    "userId": "demo-user",
     "priority": "High",
     "isCompleted": false,
     "createdAtUtc": "2026-10-19T20:00:00+00:00",
@@ -136,7 +137,7 @@ Example response (IDs and creation timestamps are illustrative):
     "id": "c7c1d760-1234-4567-8901-222222222222",
     "title": "Weekly team meeting",
     "description": "Project status meeting",
-    "userId": null,
+    "userId": "demo-user",
     "priority": "High",
     "isCompleted": false,
     "createdAtUtc": "2026-10-19T20:00:00+00:00",
@@ -161,19 +162,19 @@ The example shows only the first two occurrences. The complete response contains
 
 ### Backward Compatibility
 
-The existing `POST /api/todos` endpoint remains unchanged.
+The regular `POST /api/todos` endpoint does not accept a due date; it requires `userId`.
 
 Tasks created without a due date have `dueAtUtc: null`. The `dueAtUtc` field is included in the standard todo API response.
 
 
 ## User Identification and "My Tasks" Filtering
 
-Todo items can be tagged with an optional string user identifier (`userId`).
+Every todo must have a nonblank string user identifier (`userId`).
 It is a simple label, not an authentication mechanism.
 
 ### Assigning a user
 
-`userId` can be sent in the body of `POST /api/todos`, `POST /api/todos/repeat`
+`userId` must be sent in the body of `POST /api/todos`, `POST /api/todos/repeat`
 and `PUT /api/todos/{id}`:
 
 ```json
@@ -186,13 +187,13 @@ and `PUT /api/todos/{id}`:
 
 | Field | Validation |
 |---|---|
-| `userId` | Optional, maximum 100 characters |
+| `userId` | Required, nonblank, 1–100 characters |
 
 - Surrounding whitespace is trimmed (`" karel "` is stored as `"karel"`).
-- An empty or whitespace-only value is stored as `null` (no user assigned).
-- `PUT` is a full update: omitting `userId` removes the assignment.
+- A missing, null, empty or whitespace-only owner is rejected with HTTP 400.
+- `PUT` replaces the editable fields, requires `userId` and preserves an existing recurrence due date.
 
-The `userId` field is included in every todo response (`null` when not assigned).
+The `userId` field is included in every todo response as a non-null string.
 
 ### Filtering
 
@@ -200,7 +201,7 @@ The `userId` field is included in every todo response (`null` when not assigned)
 
 | Request | Result |
 |---|---|
-| `GET /api/todos` | All todos (all users and unassigned) |
+| `GET /api/todos` | All todos (all users) |
 | `GET /api/todos?userId=karel` | Only todos of user `karel` |
 | `GET /api/todos?userId=karel&isCompleted=false` | Open todos of user `karel` |
 
@@ -209,10 +210,8 @@ The `userId` field is included in every todo response (`null` when not assigned)
 
 ### Backward Compatibility
 
-- `userId` remains optional in create and update requests. However, clients performing `PUT /api/todos/{id}` must retrieve and send the current `version`.
-- Todos created before this change (or without `userId`) have `userId: null`
-  and are returned when no `userId` filter is applied.
-- Existing JSON storage files without the `userId` field load without migration.
+- Mandatory ownership is an intentional breaking write/response change in T3-33. Clients must include a real owner in every write request. PUT must send the version from the snapshot being updated; both stale and ahead versions conflict.
+- Existing JSON with missing or invalid ownership is rejected without modifying the original. Back up the file and explicitly assign actual owners offline before retrying. No implicit migration or fabricated owners.
 
 ## Optimistic Concurrency Control
 

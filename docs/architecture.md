@@ -269,7 +269,7 @@ The default application configuration uses `data/todos.json`.
 
 The repository combines two synchronization mechanisms:
 
-- A static process-local `System.Threading.Lock` named `FileLock`.
+- A static process-local `SemaphoreSlim` named `FileGate`, acquired with `WaitAsync(cancellationToken)` and released in `finally`.
 - An exclusive cross-process file lock associated with the JSON path.
 
 The cross-process lock is acquired using a `FileStream` opened
@@ -278,8 +278,13 @@ with `FileShare.None`.
 The lock file is located at the absolute storage path with
 the `.lock` suffix, for example `todos.json.lock`.
 
-Lock acquisition retries for up to ten seconds before raising
-a timeout exception.
+Only recognized cross-process sharing conflicts are retried, with the single
+approved cancellable `Task.Delay` (at most 50 ms per interval within a
+10-second acquisition budget). Other I/O errors propagate. The last
+sharing exception is retained on timeout. Initialization happens on first
+access, not in the constructor. File reads, backup copies and JSON writes
+use asynchronous I/O; in-memory parsing and necessary filesystem
+metadata/rename operations remain synchronous.
 
 ### Persistent Write Sequence
 
@@ -311,11 +316,13 @@ the risk of leaving a partially written JSON document.
 The locks coordinate participating repository operations and prevent
 concurrent read-modify-write operations from overwriting each other.
 
-Invalid JSON detected during repository initialization is moved
-to a backup file before the repository initializes a clean store.
-
-Invalid JSON encountered during normal repository operations
-raises an error rather than being silently overwritten.
+Syntactically malformed JSON on first access is copied to a backup
+before an atomic replacement is attempted. The original remains in place
+until replacement succeeds. Invalid domain/schema data (including legacy
+records with missing or invalid owners) is rejected without replacing the
+original. Malformed JSON encountered after initialization raises an error
+rather than being silently overwritten. `/health` is liveness only, not a
+storage readiness check.
 
 These mechanisms are intended for shared storage on the same host
 with compatible filesystem locking and file replacement semantics.
@@ -381,7 +388,8 @@ Each todo contains a `Version` property.
 - A new todo starts at version `1`.
 - A successful update increments its version by one.
 - A full update requires the version previously read by the client.
-- The version comparison and update occur inside the repository.
+- The controller checks the requested version against its observed snapshot before mapping an update.
+- The repository checks the version again atomically with the update.
 - A version mismatch raises `TodoConcurrencyException`.
 - The REST controller translates the exception into HTTP `409 Conflict`.
 
@@ -404,8 +412,8 @@ sequenceDiagram
     API-->>A: 200 OK, version = 2
 
     B->>API: PUT todo, version = 1
-    API->>Repository: Update with expected version 1
-    Repository-->>API: TodoConcurrencyException
+    API->>Repository: Read current todo
+    Repository-->>API: version = 2
     API-->>B: 409 Conflict
 ```
 
@@ -428,8 +436,11 @@ on DTOs and enforced by ASP.NET Core controller validation.
 Mapping handles normalization of input values, including trimming
 strings and converting empty optional text to `null`.
 
-The current public contract allows optional properties such as
-`UserId` and `Description`.
+The current public contract requires a nonblank `UserId` of 1–100
+characters on write requests and in stored and returned todos.
+`Description` remains optional. Both repositories enforce shared domain
+validation; the JSON loader applies the same rules. Existing ownerless
+records require an explicit backed-up owner migration, not a default owner.
 
 List endpoints support optional completion and user filters.
 An omitted filter is not equivalent to an invalid stored entity.

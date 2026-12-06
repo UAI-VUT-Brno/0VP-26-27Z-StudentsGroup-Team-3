@@ -48,6 +48,7 @@ public sealed class InMemoryTodoRepository : ITodoRepository
 
         lock (_writeLock)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             IReadOnlyList<TodoItem> result = _items.Values
                 .ApplyListQuery(isCompleted, userId)
                 .Select(item => item.Clone())
@@ -65,6 +66,7 @@ public sealed class InMemoryTodoRepository : ITodoRepository
 
         lock (_writeLock)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(_items.TryGetValue(id, out var item) ? item.Clone() : null);
         }
     }
@@ -77,9 +79,11 @@ public sealed class InMemoryTodoRepository : ITodoRepository
         cancellationToken.ThrowIfCancellationRequested();
 
         var stored = item.Clone();
+        TodoItemValidation.Validate(stored);
 
         lock (_writeLock)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!_items.TryAdd(stored.Id, stored))
             {
                 throw new InvalidOperationException(
@@ -102,7 +106,9 @@ public sealed class InMemoryTodoRepository : ITodoRepository
         var stored = items.Select(item =>
         {
             ArgumentNullException.ThrowIfNull(item);
-            return item.Clone();
+            var snapshot = item.Clone();
+            TodoItemValidation.Validate(snapshot);
+            return snapshot;
         }).ToList();
 
         lock (_writeLock)
@@ -161,6 +167,7 @@ public sealed class InMemoryTodoRepository : ITodoRepository
         cancellationToken.ThrowIfCancellationRequested();
 
         var replacement = item.Clone();
+        TodoItemValidation.Validate(replacement);
 
         lock (_writeLock)
         {
@@ -196,6 +203,7 @@ public sealed class InMemoryTodoRepository : ITodoRepository
 
         lock (_writeLock)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(_items.Remove(id));
         }
     }
@@ -208,6 +216,7 @@ public sealed class InMemoryTodoRepository : ITodoRepository
 
         lock (_writeLock)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(_items.Count);
         }
     }

@@ -14,7 +14,6 @@ namespace UAI.ZeroVP.API.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/todos")]
-[Produces("application/json")]
 public sealed class TodosController : ControllerBase
 {
     private readonly ITodoRepository _repository;
@@ -257,13 +256,17 @@ public sealed class TodosController : ControllerBase
             return NotFoundTodo(id);
         }
 
+        // The client must refer to the snapshot used to compute this update.
+        // The repository independently checks that snapshot version at commit.
+        if (request.Version != entity.Version)
+        {
+            return VersionConflict(new TodoConcurrencyException(
+                id, request.Version, entity.Version));
+        }
+
         request.ApplyTo(
             entity,
             _timeProvider.GetUtcNow());
-
-        // Use the version supplied by the client.
-        // The repository validates it atomically.
-        entity.Version = request.Version;
 
         try
         {

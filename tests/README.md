@@ -72,8 +72,11 @@ The tests verify real MCP communication over Streamable HTTP using the official 
 - unchanged storage contents and versions after tool calls,
 - `/mcp` returning `404` on a running API when MCP is disabled in `Development` or enabled outside `Development`.
 
-Each test class starts the API on a free loopback port (`127.0.0.1`) with a startup timeout. The server uses an isolated temporary JSON file seeded with 100 deterministic todos (40 for `user-a`, 40 for `user-b`, 20 without a user, each group split evenly into completed and incomplete items). The server is stopped and temporary data are deleted even when tests fail. No manually started API, MCP Inspector or AI client is required.
+Each test class starts the API on a free loopback port (`127.0.0.1`) with a startup timeout. The server uses an isolated temporary JSON file seeded with 100 deterministic todos (40 for `user-a`, 40 for `user-b`, 20 for `user-c`, each group split evenly into completed and incomplete items). The server is stopped and temporary data are deleted even when tests fail. No manually started API, MCP Inspector or AI client is required.
 From the repository root:
 
 ```powershell
 dotnet test UAI.ZeroVP.sln
+## T3-33 corrective hardening
+
+`CorrectiveHardeningTests` exercises version/snapshot interleavings and invalid writes in both repositories. JSON repository tests cover lazy initialization, invalid imported data, cancellation before initialization and cancellation while the cross-process lock is held. The standalone multi-process script and Docker verification complement same-process tests; see [T3-33 status](../docs/t3-33-status.md).

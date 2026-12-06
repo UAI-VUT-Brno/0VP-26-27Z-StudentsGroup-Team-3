@@ -57,6 +57,7 @@ public class RecurringTodoApiTests
         var request = new
         {
             title = "Weekly meeting",
+            userId = "test-user",
             description = "Team sync",
             priority = "High",
             firstDueAtUtc = "2026-10-20T10:00:00Z",
@@ -102,6 +103,7 @@ public class RecurringTodoApiTests
             new
             {
                 title = "Invalid weekly task",
+                userId = "test-user",
                 priority = "Normal",
                 firstDueAtUtc = "2026-10-20T10:00:00Z",
                 repeatCount = count
@@ -125,6 +127,7 @@ public class RecurringTodoApiTests
             new
             {
                 title = "Invalid weekly task",
+                userId = "test-user",
                 priority = "Normal",
                 firstDueAtUtc,
                 repeatCount = 3
@@ -144,6 +147,7 @@ public class RecurringTodoApiTests
             new
             {
                 title = "",
+                userId = "test-user",
                 priority = "Normal",
                 firstDueAtUtc = "2026-10-20T10:00:00Z",
                 repeatCount = 3

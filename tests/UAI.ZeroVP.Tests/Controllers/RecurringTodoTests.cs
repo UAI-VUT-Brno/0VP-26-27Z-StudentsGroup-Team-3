@@ -34,6 +34,7 @@ public class RecurringTodoTests
         var request = new CreateRecurringTodoRequest
         {
             Title = "  Weekly meeting  ",
+            UserId = "test-user",
             Description = "  Team sync  ",
             Priority = TodoPriority.High,
             FirstDueAtUtc = firstDueAtUtc,

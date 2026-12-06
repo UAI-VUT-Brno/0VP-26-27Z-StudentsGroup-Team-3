@@ -130,6 +130,7 @@ try {
         -ContentType "application/json" `
         -Body (@{
             title = "Created by API A"
+            userId = "test-user"
             priority = "Normal"
         } | ConvertTo-Json -Compress)
 
@@ -151,6 +152,7 @@ try {
         -ContentType "application/json" `
         -Body (@{
             title = "Updated by API A"
+            userId = "test-user"
             priority = "Normal"
             description = "Concurrency check"
             isCompleted = $false
@@ -172,6 +174,7 @@ try {
             -ContentType "application/json" `
             -Body (@{
                 title = "Stale update by API B"
+                userId = "test-user"
                 priority = "High"
                 description = "Should be rejected"
                 isCompleted = $false
@@ -214,6 +217,7 @@ try {
             for ($i = 1; $i -le 20; $i++) {
                 $body = @{
                     title = "Concurrent $PID task $i"
+                    userId = "test-user"
                     priority = "Normal"
                 } | ConvertTo-Json -Compress
 
@@ -221,13 +225,12 @@ try {
                     -Uri "$baseUrl/api/todos" `
                     -Method Post `
                     -ContentType "application/json" `
-                    -Body $body | Out-Null
+                    -Body $body
             }
-
-            20
         }
     }
 
+    $acknowledged = @()
     foreach ($job in $jobs) {
         $null = Wait-Job -Job $job -Timeout 120
 
@@ -235,11 +238,11 @@ try {
             throw "Concurrent writer job failed or timed out."
         }
 
-        $count = Receive-Job -Job $job -ErrorAction Stop
-
-        if ($count -ne 20) {
+        $records = @(Receive-Job -Job $job -ErrorAction Stop)
+        if ($records.Count -ne 20) {
             throw "Concurrent writer did not finish all requests."
         }
+        $acknowledged += $records
     }
 
     $itemsA = Invoke-RestMethod -Uri "$urlA/api/todos"
@@ -250,6 +253,20 @@ try {
             "Lost updates: A=$($itemsA.Count), " +
             "B=$($itemsB.Count), expected 41."
         )
+    }
+
+    $expectedRecords = @($updated) + $acknowledged
+    if (@($expectedRecords.id | Sort-Object -Unique).Count -ne 41) {
+        throw "Duplicate acknowledgement IDs."
+    }
+    foreach ($expected in $expectedRecords) {
+        foreach ($snapshot in @(@{ Items = $itemsA }, @{ Items = $itemsB })) {
+            $found = @($snapshot.Items | Where-Object { $_.id -eq $expected.id })
+            if ($found.Count -ne 1 -or $found[0].title -cne $expected.title -or
+                $found[0].userId -cne $expected.userId -or $found[0].version -ne $expected.version) {
+                throw "Acknowledged record $($expected.id) was lost or changed."
+            }
+        }
     }
 
     $parsedJson = Get-Content $jsonFile -Raw |

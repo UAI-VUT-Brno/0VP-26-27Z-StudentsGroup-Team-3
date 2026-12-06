@@ -80,35 +80,43 @@ public sealed class McpServerFixture : IAsyncLifetime
                 }),
                 cancellationToken: timeout.Token);
         }
-        catch
+        catch (Exception startupFailure)
         {
-            // Clean up even when startup fails.
-            await DisposeAsync();
+            try
+            {
+                await DisposeAsync();
+            }
+            catch (Exception cleanupFailure)
+            {
+                // Preserve the startup failure, but retain cleanup diagnostics.
+                startupFailure.Data["CleanupFailure"] = cleanupFailure;
+            }
             throw;
         }
     }
 
     public async Task DisposeAsync()
     {
-        if (_client is not null)
+        try
         {
-            await _client.DisposeAsync();
-            _client = null;
+            if (_client is not null)
+            {
+                await _client.DisposeAsync();
+                _client = null;
+            }
         }
-
-        // Never dispose the factory while StartServer() is still running.
-        await TestServerStartup.WaitUntilStoppedAsync(_startupTask);
-        _startupTask = null;
-
-        if (_factory is not null)
+        finally
         {
-            await _factory.DisposeAsync();
-            _factory = null;
-        }
-
-        if (Directory.Exists(_testDirectory))
-        {
-            Directory.Delete(_testDirectory, recursive: true);
+            // Never dispose the factory while StartServer() is still running.
+            await TestServerStartup.WaitUntilStoppedAsync(_startupTask);
+            _startupTask = null;
+            if (_factory is not null)
+            {
+                await _factory.DisposeAsync();
+                _factory = null;
+            }
+            if (Directory.Exists(_testDirectory))
+                Directory.Delete(_testDirectory, recursive: true);
         }
     }
 }

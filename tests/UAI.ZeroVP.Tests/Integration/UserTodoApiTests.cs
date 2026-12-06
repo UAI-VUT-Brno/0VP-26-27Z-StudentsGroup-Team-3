@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -45,7 +45,7 @@ public class UserTodoApiTests
             });
     }
 
-    private static async Task<TodoItemDto> CreateTodoAsync(HttpClient client, string title, string? userId)
+    private static async Task<TodoItemDto> CreateTodoAsync(HttpClient client, string title, string userId)
     {
         var response = await client.PostAsJsonAsync(
             "/api/todos",
@@ -89,7 +89,7 @@ public class UserTodoApiTests
         await CreateTodoAsync(client, "Karel task 1", "karel");
         await CreateTodoAsync(client, "Karel task 2", "karel");
         await CreateTodoAsync(client, "Jana task", "jana");
-        await CreateTodoAsync(client, "Unassigned task", null);
+        await CreateTodoAsync(client, "Third user task", "third-user");
 
         var items = await GetTodosAsync(client, "/api/todos?userId=karel");
 
@@ -118,20 +118,15 @@ public class UserTodoApiTests
     }
 
     [Fact]
-    public async Task GetAll_WithoutUserId_ReturnsAllTodos_BackwardCompatible()
+    public async Task GetAll_WithoutUserIdFilter_ReturnsAllOwners()
     {
         using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
-        // Request body in the original format, without the userId field at all.
-        var legacyResponse = await client.PostAsJsonAsync(
-            "/api/todos",
-            new { title = "Legacy client task", priority = "Normal" });
-        Assert.Equal(HttpStatusCode.Created, legacyResponse.StatusCode);
-
-        var legacy = await legacyResponse.Content.ReadFromJsonAsync<TodoItemDto>(JsonOptions);
-        Assert.NotNull(legacy);
-        Assert.Null(legacy.UserId);
+        using var legacyResponse = await client.PostAsJsonAsync(
+            "/api/todos", new { title = "Legacy client task", priority = "Normal" });
+        Assert.Equal(HttpStatusCode.BadRequest, legacyResponse.StatusCode);
+        await CreateTodoAsync(client, "Jana task", "jana");
 
         await CreateTodoAsync(client, "Karel task", "karel");
 
@@ -166,6 +161,119 @@ public class UserTodoApiTests
             new { title = "Task", priority = "Normal", userId = new string('x', 101) });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Writes_WithMissingOwner_Return400()
+    {
+        using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+        var created = await CreateTodoAsync(client, "Original", "original-owner");
+        using var create = await client.PostAsJsonAsync("/api/todos", new { title = "New" });
+        using var repeat = await client.PostAsJsonAsync("/api/todos/repeat", new
+        {
+            title = "Weekly", firstDueAtUtc = "2026-12-01T10:00:00Z", repeatCount = 1
+        });
+        using var update = await client.PutAsJsonAsync($"/api/todos/{created.Id}", new
+        {
+            title = "Changed", version = created.Version
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, repeat.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
+        Assert.Equal(created, Assert.Single(await GetTodosAsync(client, "/api/todos")));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Writes_WithInvalidOwner_Return400(string? owner)
+    {
+        using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+        var created = await CreateTodoAsync(client, "Original", "original-owner");
+        using var create = await client.PostAsJsonAsync("/api/todos", new { title = "New", userId = owner });
+        using var repeat = await client.PostAsJsonAsync("/api/todos/repeat", new
+        {
+            title = "Weekly", userId = owner, firstDueAtUtc = "2026-12-01T10:00:00Z", repeatCount = 1
+        });
+        using var update = await client.PutAsJsonAsync($"/api/todos/{created.Id}", new
+        {
+            title = "Changed", userId = owner, version = created.Version
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, repeat.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
+        Assert.Equal(created, Assert.Single(await GetTodosAsync(client, "/api/todos")));
+    }
+
+    [Fact]
+    public async Task RestResponses_UseCorrectMediaTypes()
+    {
+        using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        var created = await CreateTodoAsync(
+            client, "Media type test", "test-user");
+
+        var missingId = Guid.NewGuid();
+
+        using var success = await client.GetAsync("/api/todos");
+
+        using var badRequest = await client.PostAsJsonAsync(
+            "/api/todos", new { title = "Missing owner" });
+
+        using var notFound = await client.GetAsync(
+            $"/api/todos/{missingId}");
+
+        using var deleteNotFound = await client.DeleteAsync(
+            $"/api/todos/{missingId}");
+
+        using var unknownRoute = await client.GetAsync(
+            "/api/non-existent-route");
+
+        using var conflict = await client.PutAsJsonAsync(
+            $"/api/todos/{created.Id}",
+            new
+            {
+                title = "Conflicting update",
+                userId = "test-user",
+                version = created.Version + 1
+            });
+
+        using var invalidContent = new StringContent(
+            "title=Test",
+            System.Text.Encoding.UTF8,
+            "text/plain");
+
+        using var unsupportedMedia = await client.PostAsync(
+            "/api/todos", invalidContent);
+
+        Assert.Equal(HttpStatusCode.OK, success.StatusCode);
+        Assert.Equal(
+            "application/json",
+            success.Content.Headers.ContentType?.MediaType);
+
+        AssertProblem(badRequest, HttpStatusCode.BadRequest);
+        AssertProblem(notFound, HttpStatusCode.NotFound);
+        AssertProblem(deleteNotFound, HttpStatusCode.NotFound);
+        AssertProblem(unknownRoute, HttpStatusCode.NotFound);
+        AssertProblem(conflict, HttpStatusCode.Conflict);
+        AssertProblem(
+            unsupportedMedia,
+            HttpStatusCode.UnsupportedMediaType);
+
+        static void AssertProblem(
+            HttpResponseMessage response,
+            HttpStatusCode expectedStatus)
+        {
+            Assert.Equal(expectedStatus, response.StatusCode);
+
+            Assert.Equal(
+                "application/problem+json",
+                response.Content.Headers.ContentType?.MediaType);
+        }
     }
 
     [Fact]
