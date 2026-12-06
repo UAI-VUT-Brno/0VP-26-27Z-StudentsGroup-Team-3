@@ -208,7 +208,7 @@ and is not part of the standard CI workflow.
 
 ## T3-33 verification
 
-The Windows two-process test passed all seven checks on 2026-12-06 (operator-confirmed), including a synchronized same-version update race resulting in exactly one HTTP 200 response and one HTTP 409 response. Both instances preserved the winning update and incremented the version exactly once. All 40 concurrent creations were preserved, with 41 total records in valid shared JSON storage.
+The Windows two-process test passed all seven checks on 2026-12-06, including a synchronized same-version update race resulting in exactly one HTTP 200 response and one HTTP 409 response. Both instances preserved the winning update and incremented the version exactly once. All 40 concurrent creations were preserved, with 41 total records in valid shared JSON storage.
 
 The earlier Linux Docker three-instance test passed distinct identity, shared visibility, 60 concurrent writes with exact ID/title/owner/version checks, stale-version HTTP 409, restart persistence and physical JSON validation (65 records, 65 unique IDs). The isolated volume was removed after verification.
 

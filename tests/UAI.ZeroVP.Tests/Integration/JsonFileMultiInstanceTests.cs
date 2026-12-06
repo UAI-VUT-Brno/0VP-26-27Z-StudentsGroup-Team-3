@@ -1,4 +1,4 @@
-﻿
+
 using System.Text.Json;
 using UAI.ZeroVP.Data.Abstractions;
 using UAI.ZeroVP.Data.Entities;
@@ -216,13 +216,13 @@ public sealed class JsonFileMultiInstanceTests
             storage.FilePath,
             corruptedContent);
 
-        await Assert.ThrowsAnyAsync<JsonException>(
+        await Assert.ThrowsAsync<InvalidDataException>(
             async () =>
             {
                 await repository.GetAllAsync();
             });
 
-        await Assert.ThrowsAnyAsync<JsonException>(
+        await Assert.ThrowsAsync<InvalidDataException>(
             async () =>
             {
                 await repository.AddAsync(

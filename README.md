@@ -120,6 +120,18 @@ Todos require a nonblank `userId` (1–100 characters) in the body of `POST /api
 
 Existing JSON without a valid owner is preserved and rejected; assign explicit real owners in a backed-up offline migration before starting. Never use sample owners for real data. REST and MCP are unauthenticated; keep demo ports on loopback or a trusted isolated network. `/health` is liveness, not storage readiness.
 
+For disposable demonstration data created before mandatory ownership was
+introduced, stop all API instances and remove the configured
+`data/todos.json` file. Its relative path is resolved from the application's
+working directory. On the next storage access, sample data is recreated
+if seeding is enabled.
+
+For Docker demonstrations, `docker compose down -v` removes the shared
+data volume. Start the containers again with `docker compose up -d`.
+
+These reset procedures are intended only for disposable demonstration
+data. Back up and migrate real data instead of deleting it.
+
 ### Optimistic concurrency
 
 Every todo has a `version` value starting at `1`. Successful updates increment it. A `PUT` request must include the version read by the client:

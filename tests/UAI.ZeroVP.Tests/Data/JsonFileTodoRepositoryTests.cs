@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
 using UAI.ZeroVP.Data.Entities;
@@ -455,7 +455,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         Assert.Equal(4, await repository.CountAsync());
     }
 
-        [Fact]
+    [Fact]
     public async Task InvalidLockPath_PropagatesFailureWithoutModifyingStore()
     {
         var repository = new JsonFileTodoRepository(
@@ -537,7 +537,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         }
     }
 
-        [Fact]
+    [Fact]
     public async Task FailedAtomicReplacement_PreservesOriginalStore()
     {
         if (!OperatingSystem.IsWindows())
@@ -593,6 +593,61 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
 
         Assert.True(await repository.UpdateAsync(replacement));
         Assert.Equal(existing.Version + 1, replacement.Version);
+    }
+
+    [Fact]
+    public async Task CorruptedJsonAfterInitialization_IsRejectedWithoutModification()
+    {
+        var repository = new JsonFileTodoRepository(new JsonFileTodoOptions
+        {
+            FilePath = _tempFilePath,
+            SeedSampleData = false
+        });
+
+        var existing = await repository.AddAsync(
+            CreateOrderedItem("Existing task", TodoPriority.Normal, DateTimeOffset.UtcNow));
+        var validJson = await File.ReadAllTextAsync(_tempFilePath);
+
+        const string corruptedJson = "{ invalid json";
+        await File.WriteAllTextAsync(_tempFilePath, corruptedJson);
+
+        var error = await Assert.ThrowsAsync<InvalidDataException>(
+            () => repository.CountAsync());
+
+        Assert.IsAssignableFrom<JsonException>(error.InnerException);
+        Assert.Contains("Original preserved", error.Message, StringComparison.Ordinal);
+        Assert.Equal(corruptedJson, await File.ReadAllTextAsync(_tempFilePath));
+        Assert.Empty(Directory.GetFiles(_tempDirectory, "*.bak"));
+        Assert.Empty(Directory.GetFiles(_tempDirectory, "*.tmp"));
+
+        await File.WriteAllTextAsync(_tempFilePath, validJson);
+        Assert.NotNull(await repository.GetByIdAsync(existing.Id));
+        Assert.Equal(1, await repository.CountAsync());
+    }
+
+    [Fact]
+    public async Task LockAcquisitionTimeout_PreservesStoreAndReleasesGate()
+    {
+        var repository = new JsonFileTodoRepository(new JsonFileTodoOptions
+        {
+            FilePath = _tempFilePath,
+            SeedSampleData = false
+        });
+
+        await repository.AddAsync(
+            CreateOrderedItem("Existing task", TodoPriority.Normal, DateTimeOffset.UtcNow));
+        var original = await File.ReadAllTextAsync(_tempFilePath);
+
+        using (var heldLock = new FileStream(_tempFilePath + ".lock",
+            FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            var error = await Assert.ThrowsAsync<TimeoutException>(
+                () => repository.CountAsync());
+            Assert.IsAssignableFrom<IOException>(error.InnerException);
+        }
+
+        Assert.Equal(original, await File.ReadAllTextAsync(_tempFilePath));
+        Assert.Equal(1, await repository.CountAsync());
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
