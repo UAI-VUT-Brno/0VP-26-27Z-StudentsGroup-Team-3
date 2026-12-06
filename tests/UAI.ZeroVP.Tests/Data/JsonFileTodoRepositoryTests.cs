@@ -333,6 +333,98 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         UpdatedAtUtc = createdAtUtc
     };
 
+    [Fact]
+    public async Task GetAllAsync_FilterByPriority_ReturnsOnlyItemsWithThatPriority()
+    {
+        // Arrange
+        var options = new JsonFileTodoOptions { FilePath = _tempFilePath, SeedSampleData = false };
+        var repository = new JsonFileTodoRepository(options, TimeProvider.System, NullLogger<JsonFileTodoRepository>.Instance);
+
+        await repository.AddAsync(CreateFilterItem("Low task", "karel", TodoPriority.Low));
+        await repository.AddAsync(CreateFilterItem("Normal task", "karel", TodoPriority.Normal));
+        await repository.AddAsync(CreateFilterItem("High task 1", "karel", TodoPriority.High));
+        await repository.AddAsync(CreateFilterItem("High task 2", "jana", TodoPriority.High));
+
+        // Act - a second instance reads the persisted file
+        var reloaded = new JsonFileTodoRepository(options, TimeProvider.System, NullLogger<JsonFileTodoRepository>.Instance);
+        var items = await reloaded.GetAllAsync(priority: TodoPriority.High);
+
+        // Assert
+        Assert.Equal(2, items.Count);
+        Assert.All(items, item => Assert.Equal(TodoPriority.High, item.Priority));
+        Assert.Equal(
+            new[] { "High task 1", "High task 2" },
+            items.Select(item => item.Title).Order());
+    }
+
+    [Fact]
+    public async Task GetAllAsync_PriorityUserIdAndIsCompleted_CombinesFilters()
+    {
+        // Arrange
+        var options = new JsonFileTodoOptions { FilePath = _tempFilePath, SeedSampleData = false };
+        var repository = new JsonFileTodoRepository(options, TimeProvider.System, NullLogger<JsonFileTodoRepository>.Instance);
+
+        await repository.AddAsync(CreateFilterItem("Karel high open", "karel", TodoPriority.High));
+        await repository.AddAsync(CreateFilterItem("Karel high done", "karel", TodoPriority.High, isCompleted: true));
+        await repository.AddAsync(CreateFilterItem("Karel low open", "karel", TodoPriority.Low));
+        await repository.AddAsync(CreateFilterItem("Jana high open", "jana", TodoPriority.High));
+
+        // Act - a second instance reads the persisted file
+        var reloaded = new JsonFileTodoRepository(options, TimeProvider.System, NullLogger<JsonFileTodoRepository>.Instance);
+        var openKarelHigh = await reloaded.GetAllAsync(
+            isCompleted: false,
+            userId: "karel",
+            priority: TodoPriority.High);
+        var doneKarelHigh = await reloaded.GetAllAsync(
+            isCompleted: true,
+            userId: "karel",
+            priority: TodoPriority.High);
+        var karelHigh = await reloaded.GetAllAsync(
+            userId: "karel",
+            priority: TodoPriority.High);
+
+        // Assert
+        Assert.Equal("Karel high open", Assert.Single(openKarelHigh).Title);
+        Assert.Equal("Karel high done", Assert.Single(doneKarelHigh).Title);
+        Assert.Equal(2, karelHigh.Count);
+        Assert.All(karelHigh, item =>
+        {
+            Assert.Equal("karel", item.UserId);
+            Assert.Equal(TodoPriority.High, item.Priority);
+        });
+    }
+
+    [Fact]
+    public async Task GetAllAsync_PriorityWithNoMatches_ReturnsEmptyList()
+    {
+        // Arrange
+        var options = new JsonFileTodoOptions { FilePath = _tempFilePath, SeedSampleData = false };
+        var repository = new JsonFileTodoRepository(options, TimeProvider.System, NullLogger<JsonFileTodoRepository>.Instance);
+        await repository.AddAsync(CreateFilterItem("Normal task", "karel", TodoPriority.Normal));
+
+        // Act
+        var items = await repository.GetAllAsync(priority: TodoPriority.Low);
+
+        // Assert
+        Assert.Empty(items);
+    }
+
+    private static TodoItem CreateFilterItem(
+        string title,
+        string userId,
+        TodoPriority priority,
+        bool isCompleted = false) => new()
+    {
+        Id = Guid.NewGuid(),
+        Title = title,
+        UserId = userId,
+        Priority = priority,
+        IsCompleted = isCompleted,
+        CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        CompletedAtUtc = isCompleted ? DateTimeOffset.UnixEpoch : null,
+        UpdatedAtUtc = DateTimeOffset.UnixEpoch
+    };
+
     [Theory]
     [InlineData("\"Title\": null, \"Version\": 1")]
     [InlineData("\"Title\": \"   \", \"Version\": 1")]

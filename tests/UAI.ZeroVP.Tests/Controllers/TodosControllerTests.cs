@@ -44,6 +44,46 @@ public class TodosControllerTests
     }
 
     [Fact]
+    public async Task GetAll_PriorityFilter_ReturnsOnlyMatchingPriority()
+    {
+        // Arrange
+        var controller = CreateController();
+
+        await controller.Create(
+            new CreateTodoItemRequest
+            {
+                Title = "High task",
+                UserId = "test-user",
+                Priority = TodoPriority.High
+            },
+            CancellationToken.None);
+
+        await controller.Create(
+            new CreateTodoItemRequest
+            {
+                Title = "Low task",
+                UserId = "test-user",
+                Priority = TodoPriority.Low
+            },
+            CancellationToken.None);
+
+        // Act
+        var result = await controller.GetAll(
+            isCompleted: null,
+            userId: null,
+            priority: TodoPriority.High,
+            cancellationToken: CancellationToken.None);
+
+        // Assert
+        var okResult = Assert.IsType<OkObjectResult>(result.Result);
+        var items = Assert.IsAssignableFrom<IReadOnlyList<TodoItemDto>>(okResult.Value);
+
+        var item = Assert.Single(items);
+        Assert.Equal("High task", item.Title);
+        Assert.Equal(TodoPriority.High, item.Priority);
+    }
+
+    [Fact]
     public async Task Create_ValidRequest_ReturnsCreatedTodo()
     {
         // Arrange

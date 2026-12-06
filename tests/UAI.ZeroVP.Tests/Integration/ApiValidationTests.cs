@@ -222,6 +222,30 @@ public sealed class ApiValidationTests : IDisposable
     }
 
     [Theory]
+    [InlineData("Urgent")]
+    [InlineData("5")]
+    public async Task InvalidPriorityQueryValue_ReturnsValidationProblemDetails(
+        string priority)
+    {
+        await CreateTodoAsync();
+        var before = await File.ReadAllTextAsync(_storagePath);
+
+        using var response = await _client.GetAsync(
+            $"/api/todos?priority={priority}");
+
+        Assert.Equal(
+            "application/problem+json",
+            response.Content.Headers.ContentType?.MediaType);
+
+        await AssertProblemAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            expectValidationErrors: true);
+
+        Assert.Equal(before, await File.ReadAllTextAsync(_storagePath));
+    }
+
+    [Theory]
     [InlineData("POST", "/api/todos")]
     [InlineData("PUT", "/api/todos/{id}")]
     [InlineData("DELETE", "/api/todos/{id}")]
