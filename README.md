@@ -120,6 +120,18 @@ Todos require a nonblank `userId` (1–100 characters) in the body of `POST /api
 
 Existing JSON without a valid owner is preserved and rejected; assign explicit real owners in a backed-up offline migration before starting. Never use sample owners for real data. REST and MCP are unauthenticated; keep demo ports on loopback or a trusted isolated network. `/health` is liveness, not storage readiness.
 
+For disposable demonstration data created before mandatory ownership was
+introduced, stop all API instances and remove the configured
+`data/todos.json` file. Its relative path is resolved from the application's
+working directory. On the next storage access, sample data is recreated
+if seeding is enabled.
+
+For Docker demonstrations, `docker compose down -v` removes the shared
+data volume. Start the containers again with `docker compose up -d`.
+
+These reset procedures are intended only for disposable demonstration
+data. Back up and migrate real data instead of deleting it.
+
 ### Optimistic concurrency
 
 Every todo has a `version` value starting at `1`. Successful updates increment it. A `PUT` request must include the version read by the client:
@@ -251,7 +263,7 @@ For local setup, tool contracts, and limitations, see [MCP documentation](docs/m
 
 ## Agentic workflow
 
-The `/issue-to-pr` Claude Code skill implements a GitHub issue autonomously and opens a verified pull request. See [the skill documentation](.claude/skills/issue-to-pr/README.md).
+The `/issue-to-pr` Claude Code skill implements a GitHub issue, finalizes documentation and OpenAPI before final QA, and requires independent review and a Python verification gate before publishing the exact candidate. It requires Python 3.10+, Git, GitHub CLI and .NET 10. Human approval and merge remain mandatory. See [the skill documentation](.claude/skills/issue-to-pr/README.md).
 
 The design of the workflow, its evaluation on demo issues including the C# reviewer, and its benchmark against GitHub Copilot are described in the [technical report](docs/issue-to-pr.md).
 

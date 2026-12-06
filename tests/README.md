@@ -95,5 +95,3 @@ The regression tests cover:
 - Existing MCP protocol, gating and read-only behavior, with improved test startup and cleanup handling.
 
 The standalone Windows multi-process script verifies seven checks, including a synchronized same-version update race with exactly one successful writer and one HTTP 409 response. The Docker verification complements the automated tests with three independent API containers sharing persistent JSON storage.
-
-See [T3-33 status](../docs/t3-33-status.md) for verification results and remaining coverage limitations.

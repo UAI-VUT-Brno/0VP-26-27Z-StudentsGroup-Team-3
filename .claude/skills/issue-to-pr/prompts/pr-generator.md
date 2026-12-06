@@ -1,12 +1,6 @@
 # Release and pull request prompt
 
-This prompt covers the three stages of the Release & PR agent. Run only the stage the orchestrator asked for.
-
-| Stage | Reads from the run folder | Writes |
-|---|---|---|
-| `prepare` (1) | `issue.json` | `branch.md` |
-| `document` (5) | `issue.json`, `branch.md`, `plan.md`, `implementation.md`, `qa-report.md` | `docs.md` |
-| `publish` (6) | all of the above and `docs.md` | `pr-body.md`, `pr.md` |
+Run only the explicitly assigned stage: prepare, commit-repair, document/candidate, or publish. Read SOUL.md, original issue and fresh run artifacts. Never edit workflow rules, gate or CI in an ordinary run.
 
 ## Stage 1: prepare
 
@@ -21,9 +15,9 @@ This prompt covers the three stages of the Release & PR agent. Run only the stag
    git switch -c <branch> --no-track origin/<base>
    ```
 
-   `--no-track` keeps the new branch from tracking the base branch, so a plain `git push` can never target the base. Stage 6 sets the upstream with `git push -u origin <branch>`.
+   `--no-track` keeps the new branch from tracking the base branch, so a plain `git push` can never target the base. The publication helper later pushes the verified immutable SHA, not a mutable branch reference.
 
-6. Write `branch.md`:
+6. Run `python scripts/workflow_gate.py init --run <run> --base <base> --branch <branch>`; it checks the exact clean base, original issue and trusted origin and writes the immutable manifest. Stop if it fails. Write `branch.md`:
 
 ```markdown
 # Branch: #<issue number> <issue title>
@@ -36,111 +30,24 @@ Created from: origin/<base> at <short commit hash>
 Working tree before start: clean | <list of files>
 ```
 
-## Stage 5: document
+## Repair commit (before stage 5)
 
-1. Read **Public contract changes** and **Documentation impact** in `plan.md`, the changed files in `implementation.md` and `qa-report.md`, and the actual changes with `git diff origin/<base>...HEAD` and `git diff`.
-2. Decide which documentation must change, using the table "Public contract changes" in `SOUL.md` (section 4). Follow the plan, but also check the actual code: if a public endpoint, DTO, MCP tool or configuration option changed and the plan missed it, document it as well.
-3. Update the documentation:
-   - match the structure, tone and level of detail of the surrounding text,
-   - `docs/` and `README.md` are in English; `README.cs.md` is in Czech and must contain the same information as `README.md`,
-   - describe only behavior that exists in the code; never document planned or assumed behavior.
-4. Do **not** commit. Stage 6 commits the documentation.
-5. Write `docs.md`:
+Only when explicitly invoked by the orchestrator after a successful `repair` scope check. Compare the repair report's exact paths against staged, unstaged and untracked changes; only `src/` and `tests/` are allowed. Stage explicit paths, run `git diff --cached --check`, commit using SOUL section 7, and require clean tree. Write `repair-commit.md` with `Status: done | failed`, changed paths and full commit SHA. Never edit files during this mode. The orchestrator rechecks scope from the original repair checkpoint before starting documentation.
 
-```markdown
-# Documentation: #<issue number> <issue title>
+## Stage 5: documentation and candidate commit
 
-Status: done | failed
+Read original `issue.json`, manifest, plan, implementation and any failed-attempt QA repair report. Review the actual full diff from the pinned base SHA, including separately committed repairs; independently identify every contract/documentation change. Require a clean working tree at entry; reject unexpected changed/untracked files. Edit only `docs/`, `README.md`, `README.cs.md`. If REST/DTO contract changed, generate the actual runtime `docs/openapi.json` using the existing export procedure in `docs/OpenAPI.md`, not a hand-edited prediction. Build/start an isolated loopback API for export, using LoadTest with `Swagger:Enabled=true` and `Mcp:Enabled=false` (or Development with explicitly isolated temp storage); use a free port, verify the correct process, stop it afterward. The export build is not final QA. If export or environment fails, stop. Do not use shared real data. Update other affected docs, preserving historical evidence and mirrored Czech/English README content.
 
-## Changed files
+Commit only listed documentation paths, using explicit `git add <paths>` and `git diff --cached --check`; never stage unknown files. Validate full branch diff against pinned base and require clean working tree. Write `docs.md` with `Status: done | failed`, actual changes, export method/result (or evidence why no contract changed), `Candidate: <full SHA>` on its own line and explicit file list. The next stage verifies this exact clean commit. Repeat this stage after *every* repair before final QA. No commit or source/documentation edit after final gate.
 
-- `docs/...`: <what was updated>
+## Stage 8: publish
 
-(None, with the reason, if no documentation needed to change.)
+Read original issue, manifest, current candidate, verification and independent coverage/review artifacts. The owner must have explicitly invoked the publication-capable workflow. Write `pr-body.md` from actual machine-generated evidence and the full diff, including `Closes #<issue number>`, exact candidate SHA, Release/restore audit results, actual TRX counts, warnings and independent review result. No claims unsupported by current evidence. Do not edit tracked files or commit. Run only:
+
+```sh
+python scripts/workflow_gate.py publish --run <run>
 ```
 
-## Stage 6: publish
+The helper is the required automated gate and publication path: validates clean candidate and all evidence, checks repository/base/head/issue/state and pushes the exact immutable SHA. No direct push, `gh pr create`, force, bypass or alternative retry. If it fails, do not publish or edit anything. Use read-only `python scripts/workflow_gate.py recover --run <run>` if the remote state is uncertain; if that also fails, report unverified. Never assume a branch was not pushed after a failed command. No auto merge/approval.
 
-Run these steps in order. How to handle a failure depends on where it happens; see **Publication failures** below. Never claim that nothing was published without checking the remote state.
-
-1. **Confirm the earlier stages.** `qa-report.md` has `Status: passed` and `docs.md` has `Status: done`. Otherwise stop before the push.
-2. **Check the working tree.** Every file in `git status --porcelain` must be listed under **Files changed by repairs** in `qa-report.md` or **Changed files** in `docs.md`. Any other changed or untracked file stops the workflow; do not commit it.
-3. **Commit remaining changes.** Stage the listed files by explicit path. Commit QA repairs and documentation separately, using `SOUL.md` (section 7):
-
-   ```text
-   fix(OVP-T3-<nn>): <summary of the QA repairs>
-   docs(OVP-T3-<nn>): <summary of the documentation changes>
-   ```
-
-   Run `git diff --cached --check` before each commit. Skip a commit when its list is empty.
-4. **Confirm a clean working tree.** `git status --porcelain` is empty and `git diff --check` passes.
-5. **Validate the full branch diff.** `git fetch origin <base>`, then `git diff --check origin/<base>...HEAD`.
-6. **Check GitHub access.** `gh auth status` succeeds.
-7. **Write the pull request body** to `<run folder>/pr-body.md` using the template below.
-8. **Push.** `git push -u origin <branch>`. Record the command output.
-9. **Create the pull request:**
-
-   ```bash
-   gh pr create --base <base> --head <branch> --title "<issue title>" --body-file <run folder>/pr-body.md
-   ```
-
-   Record the command output and the pull request URL.
-10. Write `pr.md` with the actual publication state.
-
-### Publication failures
-
-| Where it fails | What to do | `Publication` in `pr.md` |
-|---|---|---|
-| Steps 1–7, before the push | Stop. Nothing was published. | `not pushed` |
-| Step 8, the push | Record the command output. Check the remote with `git ls-remote --heads origin <branch>` and compare the hash with `git rev-parse HEAD`. Report what is actually on `origin`. | `not pushed`, or `branch pushed, pull request not created` if the check shows the branch on `origin` |
-| Step 9, after a successful push | Record the command output. Then check whether a pull request exists anyway with `gh pr list --head <branch> --state all --json url` and report the actual result: if a pull request exists, record its URL; if none exists, report that the remote branch exists and no pull request was created; if the check itself fails, record its output and do not assume either result. | `pull request created`, `branch pushed, pull request not created`, or `branch pushed, pull request unverified` |
-
-Write `pr.md` with `Status: failed`, the failed step and its output, and stop. The only exception is step 9: if the check finds an existing pull request, write `Status: done` with its URL and keep the `gh pr create` output under **Failed step** as a note. Never delete the remote branch, force-push, retry the push with other options, or claim that the repository is unchanged after a successful push.
-
-Never merge the pull request.
-
-### Pull request body
-
-Fill the template only with facts from the run folder and from `git log origin/<base>..HEAD`. Never state a result that is not recorded in `qa-report.md`.
-
-```markdown
-## Changes
-
-- <one line per user-visible change, from implementation.md and docs.md>
-
-## Verification
-
-- Release build passed.
-- All <passed> tests passed (<new> new).
-- First run passed: <yes | no>; repair cycles: <n>.
-- `git diff --check` passed for the full branch.
-
-Closes #<issue number>
-```
-
-- **Changes** describe what changed for users of the API or the repository, not the workflow steps.
-- Take the test counts from **Final result** in `qa-report.md` and the number of new tests from `implementation.md`.
-
-### `pr.md`
-
-```markdown
-# Pull request: #<issue number> <issue title>
-
-Status: done | failed
-Publication: not pushed | branch pushed, pull request not created | branch pushed, pull request unverified | pull request created
-Base: <base>
-Head: <branch>
-Remote branch: origin/<branch> at <short hash>, or None
-Pull request created: yes | no | unverified
-URL: <pull request URL, or None>
-
-## Commits
-
-| Commit | Message |
-|---|---|
-| `<short hash>` | `<message>` |
-
-## Failed step
-
-<step number, command and output when Status is failed, or None>
-```
+Write `pr.md` with `Status: done | failed`, actual `publication.json` state, trusted repo/base/head and candidate SHA, URL only if verified exact open same-repo PR, commit list, and failed step/reason if applicable. Publication success requires exit 0 and verified remote identity. Preserve original evidence.

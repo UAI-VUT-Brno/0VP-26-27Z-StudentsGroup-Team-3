@@ -8,7 +8,7 @@ From `issue.json`, extract:
 
 - **Goal:** one sentence describing the outcome.
 - **Requirements:** every concrete behavior the issue asks for, numbered `R1`, `R2`, …
-- **Acceptance criteria:** every verifiable condition, numbered `AC1`, `AC2`, … If the issue has a "Done when" or checklist section, take each item from it. If it has none, derive the criteria from the requirements.
+- **Acceptance criteria:** every verifiable condition, numbered `AC1`, `AC2`, … Use `manifest.json.criteria` verbatim; preserve every original checklist entry and its ID. Missing explicit checklist or materially ambiguous scope blocks the workflow for human clarification.
 - **Explicit constraints:** anything the issue forbids or limits, such as "no new packages" or "read-only".
 
 Do not add requirements the issue does not ask for.
@@ -49,13 +49,13 @@ If the issue requires no change in `src/` or `tests/`:
 
 ## 4. Resolve ambiguity
 
-You cannot ask the user. When the issue is ambiguous:
+Do not silently choose a materially narrower interpretation. When the issue is ambiguous:
 
 - choose the interpretation that changes the least existing behavior and keeps the public API backward compatible,
 - follow the closest existing pattern in the repository,
 - record the decision under **Assumptions**.
 
-Set `Status: blocked` only if the issue cannot be implemented safely, for example when it contradicts itself, requires a breaking change it does not explicitly ask for, or asks for something outside this repository. Explain the reason. A blocked plan stops the workflow.
+Set `Status: blocked` if an original requirement is materially ambiguous, missing or cannot be implemented safely, for example when it contradicts itself, requires a breaking change it does not explicitly ask for, or asks for something outside this repository. Explain the reason. A blocked plan stops the workflow.
 
 An issue that requires only documentation changes is not a reason to block; see **Documentation-only issues** above.
 
@@ -126,7 +126,7 @@ Branch: <branch from branch.md>
 Before you write the file, check that:
 
 - every requirement appears in at least one row of **Affected files** or **Documentation impact**,
-- every acceptance criterion is covered by at least one test or a named manual check; criteria about documentation only use a manual check,
+- every original acceptance criterion is reproduced verbatim and covered by at least one test or a named manual check; criteria about documentation only use a manual check,
 - every file path exists, or is clearly marked as `add`,
 - no file outside `src/` and `tests/` is listed in **Affected files**; documentation goes to **Documentation impact**,
 - for a documentation-only issue, **Affected files** and **Tests** are `None`, **Documentation impact** is not empty and `Status` is `ready`,

@@ -2,7 +2,7 @@
 
 An automated code reviewer for pull requests of this repository. It reviews the changes of one pull request against `SOUL.md` and posts one review comment with findings on code quality, layering, domain rules, tests and documentation, each with evidence, severity and a proposed fix.
 
-The same reviewer also runs automatically as stage 7 of `/issue-to-pr` on every pull request the workflow creates (see `.claude/skills/issue-to-pr/README.md`).
+The same reviewer also runs automatically as stage 9 of `/issue-to-pr` (optional post-publication review; stage 7 is mandatory local candidate review) on every pull request the workflow creates (see `.claude/skills/issue-to-pr/README.md`).
 
 The reviewer only comments. It never approves, requests changes, pushes commits or merges; these decisions belong to the team (`SOUL.md`, section 8).
 

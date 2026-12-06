@@ -58,6 +58,19 @@ docker compose down          # keeps the data volume
 docker compose down -v       # also deletes the shared data
 ```
 
+### Resetting legacy demonstration data
+
+Storage files created before mandatory `UserId` validation may contain
+records without valid owners. Such records are rejected without
+overwriting the original storage file.
+
+For disposable demonstration environments only:
+
+```powershell
+docker compose down -v
+docker compose up -d
+```
+
 ## Verifying shared storage
 
 Each instance reports a different `instanceId`:

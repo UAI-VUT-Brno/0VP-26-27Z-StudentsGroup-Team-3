@@ -1,10 +1,11 @@
 # Prompt library
 
-Stage-specific prompts used by the subagents.
+| Prompt | Agent | Purpose |
+|---|---|---|
+| `planner.md` | Planner | Original issue decomposition |
+| `implementer.md` | Implementer | Scoped layered implementation and tests |
+| `diagnostic-repair.md` | QA | Verified baseline, exact-candidate verification, AC coverage, bounded repair |
+| `pr-generator.md` | Release | Trusted branch, documentation and clean candidate, helper-only publication |
+| `candidate-review.md` | C# reviewer | Mandatory separate read-only review before publication |
 
-| Prompt | Used by | Purpose | Issue |
-|---|---|---|---|
-| `planner.md` | `issue-to-pr-planner` | Requirement decomposition and affected-file analysis | OVP-T3-19 |
-| `implementer.md` | `issue-to-pr-implementer` | Layered C# generation and tests | OVP-T3-19 |
-| `diagnostic-repair.md` | `issue-to-pr-qa` | Analysis and repair of compiler (`CSxxxx`) and test failures | OVP-T3-20 |
-| `pr-generator.md` | `issue-to-pr-release` | Pull request title and body | OVP-T3-21 |
+The existing post-PR reviewer uses `../../review-pr/prompts/review.md`. See the skill for authoritative ordering and artifacts.

@@ -652,40 +652,30 @@ including:
 | Component | Responsibility |
 | --- | --- |
 | `SOUL.md` | Shared project rules and agent boundaries |
-| `/issue-to-pr` | Issue analysis, implementation, verification and pull request publication |
+| `/issue-to-pr` | Issue analysis, scoped implementation, documentation, verification and gated publication |
+| `scripts/workflow_gate.py` | Executable identity, scope, verification and publication checks |
 | `/review-pr` | Pull request review against repository rules |
-| `csharp-reviewer` | C# review agent used by the review workflow |
+| `csharp-reviewer` | Independent local-candidate and PR review |
 
 ```mermaid
 flowchart TD
-    ISSUE["GitHub issue"]
-    RULES["SOUL.md"]
-    IMPLEMENT["/issue-to-pr"]
-    QA["Build and automated tests"]
-    PR["GitHub pull request"]
-    REVIEW["/review-pr"]
-    AGENT["csharp-reviewer"]
-    COMMENT["Review findings"]
-    HUMAN["Human review and merge decision"]
-
-    ISSUE --> IMPLEMENT
-    RULES -.-> IMPLEMENT
-    IMPLEMENT --> QA
-    QA --> PR
-    PR --> REVIEW
-    RULES -.-> REVIEW
-    REVIEW --> AGENT
-    AGENT --> COMMENT
-    COMMENT --> HUMAN
+    ISSUE["Original GitHub issue"] --> BASE["Verify trusted base"]
+    BASE --> PLAN["Plan and implement"]
+    PLAN --> DOCS["Documentation and OpenAPI"]
+    DOCS --> QA["Exact candidate QA and issue coverage"]
+    QA --> REVIEW["Independent candidate review"]
+    REVIEW --> GATE["Executable verification gate"]
+    GATE --> PR["Publish verified SHA"]
+    PR --> POST["Optional post-PR review"]
+    POST --> HUMAN["Human approval and merge"]
+    QA -. scoped repair .-> DOCS
 ```
 
-The issue-to-PR workflow can invoke the review workflow
-after publishing a pull request.
-
-The reviewer reports findings without automatically approving,
-merging or repairing the reviewed pull request.
-
-Human maintainers remain responsible for review and merge decisions.
+The mandatory independent review precedes publication. The optional
+post-PR review retains the identity guard before posting a comment.
+The executable helper checks stage changes and recorded evidence but
+is not an operating-system sandbox. Human maintainers remain responsible
+for review and merge decisions.
 
 Further documentation:
 
@@ -758,13 +748,14 @@ The CI pipeline is defined in
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 
 It runs on GitHub Actions using an `ubuntu-latest` runner
-and the .NET 10 SDK.
+and the .NET 10 SDK, with Python 3.10 for workflow fixture and TRX checks.
 
 ```mermaid
 flowchart TD
     START["Push or pull request"]
     CHECKOUT["Checkout repository"]
-    SDK["Set up .NET 10 SDK"]
+    SDK["Set up .NET 10 SDK and Python"]
+    GATE["Workflow gate fixture tests"]
     RESTORE["Restore NuGet dependencies"]
     AUDIT["NuGet security audit"]
     BUILD["Release build"]
@@ -773,20 +764,25 @@ flowchart TD
 
     START --> CHECKOUT
     CHECKOUT --> SDK
-    SDK --> RESTORE
+    SDK --> GATE
+    GATE --> RESTORE
     RESTORE --> AUDIT
     AUDIT --> BUILD
     BUILD --> TEST
-    TEST --> RESULT
+    TEST --> TRX["Validate complete TRX results"]
+    TRX --> RESULT
 ```
 
 The pipeline performs:
 
 1. Repository checkout.
-2. Installation of the .NET 10 SDK.
-3. Dependency restoration with NuGet auditing.
-4. Release build without repeating restoration.
-5. Automated tests without repeating the build.
+2. Installation of the .NET 10 SDK and Python 3.10.
+3. Offline workflow gate fixture tests.
+4. Dependency restoration with NuGet auditing.
+5. Release build without repeating restoration.
+6. Automated tests without repeating the build, complete TRX validation and artifact upload.
+
+CI covers `main` and the documented `feat/**`, `fix/**`, `test/**`, `docs/**` branches, retaining `feature/**` and `chore/**` compatibility. Checkout does not persist credentials; the workflow uses read-only contents permission.
 
 NuGet auditing covers direct and transitive dependencies
 with the audit level set to `low`.

@@ -1,194 +1,61 @@
 ---
 name: issue-to-pr
-description: Autonomously implement a GitHub issue of this repository end to end, from issue intake to a verified pull request. Invoke manually with /issue-to-pr <issue>.
+description: Implement an issue on a trusted feature branch, verify the exact candidate and independently review it before publishing. Invoke manually with /issue-to-pr <issue>.
 argument-hint: "<#number | number | issue URL> [--base <branch>] [--dry-run] [--no-review]"
 disable-model-invocation: true
-allowed-tools: Read, Grep, Glob, Write, Edit, Agent, Bash(gh issue view *), Bash(gh repo view *), Bash(git status *), Bash(git rev-parse *), Bash(git remote *), Bash(git branch *), Bash(git ls-remote *), Bash(gh pr view *), Bash(gh pr review *), Bash(gh pr comment *), Bash(mkdir *)
+allowed-tools: Read, Grep, Glob, Write, Edit, Agent, Bash(gh issue view *), Bash(gh repo view *), Bash(git status *), Bash(git rev-parse *), Bash(git diff *), Bash(git remote *), Bash(git branch *), Bash(git ls-remote *), Bash(gh pr view *), Bash(gh pr review *), Bash(mkdir *), Bash(python scripts/workflow_gate.py new-run *), Bash(python scripts/workflow_gate.py gate *), Bash(python scripts/workflow_gate.py scope *), Bash(python scripts/workflow_gate.py recover *)
 ---
 
 # /issue-to-pr
 
-Implement the GitHub issue given in `$ARGUMENTS` autonomously and finish with a verified pull request.
+Orchestrate the existing specialized agents. Do not write application code or perform direct pushes. Read `SOUL.md` and this entire workflow. Use Python 3.10+ and the checked-in `scripts/workflow_gate.py` (standard library only); never install tools automatically. The ordinary workflow runs only on a trusted base containing these rules. Maintenance of rules, workflow code, CI or permissions is explicitly human-authorized and outside ordinary agent implementation.
 
-You are the **orchestrator**. You validate the input, ingest the issue, and delegate the work to specialized subagents stage by stage. You do not write C# code yourself. Run all stages without asking the user for confirmation. Stop only on the stop conditions below.
+## 1. Input and trusted repository
 
-## 1. Input validation
+Accept exactly one positive issue number, `#number`, or `https://github.com/UAI-VUT-Brno/0VP-26-27Z-StudentsGroup-Team-3/issues/<number>` followed by optional `--base <branch>`, `--dry-run`, `--no-review`. Reject malformed/foreign URLs, PR references, duplicate flags or unknown arguments. Check `origin` fetch and push URL and `gh repo view` against this trusted repository. Resolve base from `--base` or `gh repo view --json defaultBranchRef`; never assume `main`. Confirm the base exists on origin. Read original issue metadata (`gh issue view <number> --repo UAI-VUT-Brno/0VP-26-27Z-StudentsGroup-Team-3 --json number,title,body,labels,state,url`); require open, same repository and actual issue. Derive task ID and feature branch from SOUL section 7. Missing rules, ambiguous scope or missing explicit acceptance checklist stops the workflow for human clarification. Do not silently narrow requirements. `--dry-run` prints metadata, branch, stages and clean-tree check without creating files/branches, calling agents or publishing. `--no-review` skips only the optional post-publication review; the independent pre-publication review cannot be skipped.
 
-Parse `$ARGUMENTS`. Exactly one issue reference is required, as the first argument. These optional flags may follow it, in any order:
+## 2. Fresh run and required identity
 
-| Flag | Meaning |
-|---|---|
-| `--base <branch>` | Use `<branch>` instead of the repository default branch as the base of the feature branch and the target of the pull request, for example for benchmark runs on a baseline branch |
-| `--dry-run` | Validate and preview without changing anything (section 4); the review stage never runs |
-| `--no-review` | Skip stage 7: do not run the C# reviewer on the created pull request |
+Call `python scripts/workflow_gate.py new-run --issue <number>` and use only the returned `.issue-to-pr/<number>/<uuid>/` path. It independently fetches the original issue and creates an exclusive fresh directory. Compare its `issue.json` to the input you previewed; stop on change. Never reuse another run's files. Pass the original issue, path and relevant exact identities to each agent. Every agent reads `SOUL.md` and its own prompt. Missing stage result, unexpected status, unknown changed files or missing evidence means STOP. A Markdown status line is never enough to authorize publication.
 
-Accepted issue formats:
+## 3. Stages and scope checks
 
-| Format | Example |
-|---|---|
-| `#<number>` | `#42` |
-| `<number>` | `42` |
-| Issue URL of this repository | `https://github.com/UAI-VUT-Brno/0VP-26-27Z-StudentsGroup-Team-3/issues/42` |
-
-Rules:
-
-- The number must be a positive integer.
-- A URL must point to an **issue** (`/issues/<number>`), not a pull request, and to the same repository as the `origin` remote. Compare owner and repository name case-insensitively; get them with `gh repo view --json nameWithOwner`.
-- `--base` must be followed by a branch name that exists on `origin` (`git ls-remote --heads origin <branch>` returns a line).
-- Reject anything else: no argument, several issue references, unknown flags, `--base` without a branch or with a branch that does not exist on `origin`, text instead of a number.
-
-On invalid input, stop and reply with:
+The orchestrator owns the stage checkpoints, not the subagents. Before plan, implement, document or review, require a clean tree and record the full `git rev-parse HEAD` as `start`. Immediately after the subagent returns, and before accepting its output or launching another agent, run:
 
 ```text
-issue-to-pr: invalid input "<input>".
-Usage: /issue-to-pr <#number | number | issue URL> [--base <branch>] [--dry-run] [--no-review]
+python scripts/workflow_gate.py scope --run <run> --stage <stage> --from-sha <start>
 ```
 
-## 2. Issue ingestion
+Use `plan` for stage 3, `implement` for stage 4, `document` for stage 5 and `review` for stage 7. A failed command stops the workflow, even if the agent reports success. For baseline and final QA verification/coverage (which must be read-only for tracked content), also use `review` with the captured start SHA. Require unchanged HEAD and a clean tree after those stages. For repairs, capture a clean start, call QA in repair mode, run scope with `repair`, compare the exact changed/untracked paths to the repair report, then ask release to commit only those paths in `commit-repair` mode. Recheck `repair` scope from the original start after the commit and require a clean tree. Only then enter stage 5 with a new clean checkpoint. Scope checks validate net changes, not actual filesystem permissions; never treat them as sandboxing. Check all stage exit codes and required evidence, and stop for any unexpected tracked or untracked change. Never permit ordinary agents to modify their own rules, the gate, CI, or historical evidence. The owner must explicitly authorize separate maintenance of those files.
 
-Fetch the issue:
 
-```bash
-gh issue view <number> --json number,title,body,labels,state,url
-```
 
-Stop if:
+| Stage | Agent | Mandatory output / condition |
+|---|---|---|
+| 1 Prepare | `issue-to-pr-release` | `branch.md` done; `manifest.json` from helper, current clean base and trusted origin |
+| 2 Baseline | `issue-to-pr-qa` | `baseline/verification.json` generated by helper; actual Release rebuild, NuGet audit, full TRX and warnings on base |
+| 3 Plan | `issue-to-pr-planner` | `plan.md` ready; original issue and acceptance criteria, no silently discarded scope |
+| 4 Implement | `issue-to-pr-implementer` | `implementation.md` done; explicit scoped commits |
+| 5 Document and commit candidate | `issue-to-pr-release` | `docs.md` done; actual runtime OpenAPI export if contract changed; commit listed docs; exact clean candidate |
+| 6 Final QA | `issue-to-pr-qa` | helper creates new `attempt-N/verification.json` and `candidate.json`; `coverage.json` independently maps original criteria, `qa-report.md` passed |
+| 7 Independent pre-publication review | `csharp-reviewer` | local-candidate mode, separate fresh agent; `attempt-N/review.json` with exact identity and zero blockers; helper `gate` succeeds |
+| 8 Publish | `issue-to-pr-release` | helper `publish` succeeds and `publication.json` proves matching open PR; `pr.md` done |
+| 9 Post-PR review | `csharp-reviewer` | fresh `review-<k>/` with original issue and pinned PR/base/head; optional only with `--no-review` |
 
-- the command fails or the issue does not exist,
-- the reference resolves to a pull request,
-- the issue is closed.
+Baseline is mandatory before implementation. At stage 6 use `python scripts/workflow_gate.py verify --run <run>`; it runs restore/audit, Release rebuild, complete tests/TRX on the exact clean commit and checks baseline-relative warnings, including unchanged files. It checks the runtime OpenAPI contract test ran. Each attempt is fresh; the latest pointer invalidates earlier evidence. Do not handwrite the machine-generated manifest or verification files.
 
-Create the run folder `.issue-to-pr/<number>/` in the repository root (ignored by git) and save the issue JSON as `issue.json`. All stages exchange data through files in this folder, so every run can be reviewed afterwards.
+On verification failure, QA diagnoses and repairs only `src/` and `tests/`, lists explicit paths and stops the attempt (no PASS). Repeat stage 5 and then 6, even if documentation appeared unchanged. Release must commit the scoped repairs separately before stage 5, then regenerate the actual contract artifact whenever repair changes it and commit documentation before verification. Max 4 verification attempts, max 3 repair cycles; stop on repeated identical failure, environment problem, unresolved original acceptance criterion, or out-of-scope repair. Never weaken a test, suppress a warning, alter the workflow or treat absence of test results as success. If the independent reviewer blocks publication, stop for the owner; any authorized change needs a fresh candidate and verification/review. No post-QA commit, documentation edit or changed HEAD may bypass this loop.
 
-## 3. Rules
+## 4. Independent gate and publication
 
-The workflow is grounded in `SOUL.md` in the repository root, the single source of truth for all project agents:
+Stage 7 must use a separate `csharp-reviewer` agent, not the planner, implementer, QA or release agent. Pass local-candidate mode, original run folder, current `candidate.json`, manifest, base/candidate/rules identities and existing QA evidence. The reviewer examines `git diff <base_sha>...<candidate_sha>`, complete files at the candidate, original issue and every criterion, applicable rules, tests and docs. No remote PR is required; do not invent one. It writes only the attempt's `review.json` and optional `review.md` (read-only for tracked content). Missing/failed review, blockers or unproven criteria stop publication. The orchestrator calls `python scripts/workflow_gate.py gate --run <run>` and requires exit 0. No substitute manual PASS, no `--no-review` bypass.
 
-| Section | Content |
-|---|---|
-| 1–2 | Identity of the agents, principles and precedence |
-| 3 | Architecture: layered structure, where code belongs, layer rules |
-| 4 | Domain rules: optimistic concurrency, error responses, validation, documentation updates |
-| 5–6 | Coding conventions, tests and verification commands |
-| 7 | Git conventions: task ID, branch names, commits, pull requests |
-| 8 | Boundaries: permissions, forbidden operations, review boundaries |
+Stage 8 must begin with a clean candidate. The owner's explicit invocation of the publication-capable skill authorizes only the described feature-branch publication, not merge or additional remote actions. Stage 8 may call only `python scripts/workflow_gate.py publish --run <run>` to publish; no direct `git push`, `gh pr create`, retries or fallback around the helper. It checks all hashes, original AC, actual logs/TRX and warning comparison, branch, clean HEAD, current remote base, original issue and trusted repository, then pushes the exact verified SHA, creates the PR and checks same-repository/base/head/SHA/open state. No commit/edit is permitted in stage 8. Recovery is read-only via `python scripts/workflow_gate.py recover --run <run>`; report uncertainty, do not create a replacement PR or overwrite refs. `pr.md` must reflect `publication.json`, not a guessed state. Human approval and merge remain mandatory; no autonomous merge or approval.
 
-- Read `SOUL.md` after ingestion. If it is missing, stop before stage 1 and report it.
-- Derive the task ID (`OVP-T3-<nn>`) and the branch name from the issue title as defined in `SOUL.md` (section 7), and record both in the run folder.
-- Instruct every subagent to read `SOUL.md` before acting. Its rules take precedence over the subagent's own assumptions; only an explicit requirement in the issue may override a rule in sections 3–7, and nothing overrides the boundaries in section 8.
+## 5. Post-publication review (preserved)
 
-## 4. Dry run
+Unless `--no-review`, create a fresh `review-<k>/` under this run; never consume stale review output. Fetch PR metadata with explicit trusted `--repo` (number, title, body, state, isCrossRepository, headRepository, headRepositoryOwner, baseRefName, headRefName, headRefOid, URL, files) and compare to `publication.json` and manifest. Require open, same-repo head, exact base, branch, SHA and current base SHA; copy original issue and pin base/rules identity in review inputs. Invoke `csharp-reviewer` in PR mode, enabling build only for the verified trusted repository/head. Review still checks the exact published head independently and may build in a separate worktree. Accept `review.md` only from this fresh folder if `Status: done` and `Head:` equal the ingested SHA. Re-fetch metadata and base SHA immediately before posting; any state/base/head/repository/rules change stops the comment. Run the `review` scope check from the clean published HEAD after the reviewer returns, and require the working tree remains clean. Extract text after `---` to `comment.md`; post once with `gh pr review <number> --repo UAI-VUT-Brno/0VP-26-27Z-StudentsGroup-Team-3 --comment --body-file <path>`. On ambiguous failure, stop and inspect remote manually rather than risk a duplicate. Copy accepted review to `<run>/review.md`. A failed review does not undo a published PR; report it and any blocking findings for human disposition. Never approve, request changes, merge or modify the PR.
 
-If `--dry-run` is present, stop after reading `SOUL.md` and reply with:
+## 6. Final report
 
-- the parsed issue number and title,
-- the derived task ID and branch name,
-- the base branch: the `--base` value, or the repository default branch,
-- whether `SOUL.md` was found,
-- the stages that would run and the subagent assigned to each; stage 7 (review) is listed as skipped because a dry run creates no pull request,
-- the result of the working-tree check (`git status --porcelain`), without changing anything.
-
-Do not create branches, edit files outside `.issue-to-pr/` or call subagents in a dry run.
-
-## 5. Stages
-
-Run the stages in this order. Pass each subagent the issue number and the run folder path. Each stage must finish with the listed output file before the next stage starts.
-
-`issue-to-pr-release` handles three stages, so also pass it the stage name: `prepare` (stage 1), `document` (stage 5) or `publish` (stage 6). If `--base` was given, also pass the base branch to the `prepare` stage.
-
-| # | Stage | Subagent | Output in `.issue-to-pr/<number>/` |
-|---|---|---|---|
-| 1 | Prepare: check a clean working tree, determine the base branch, create the feature branch named per `SOUL.md` (section 7) | `issue-to-pr-release` | `branch.md` |
-| 2 | Plan: analyze the issue and the repository, list affected files | `issue-to-pr-planner` | `plan.md` |
-| 3 | Implement: change code in `src/` and tests in `tests/`, commit | `issue-to-pr-implementer` | `implementation.md` |
-| 4 | Verify: build and test with self-healing, at most 4 attempts; list every file changed by repairs | `issue-to-pr-qa` | `qa-report.md` |
-| 5 | Document: update `docs/` and `README.md` if contracts or configuration changed; list every changed file | `issue-to-pr-release` | `docs.md` |
-| 6 | Publish: commit remaining verified changes, validate the full branch diff, push, create the pull request | `issue-to-pr-release` | `pr.md` |
-| 7 | Review: run the C# reviewer on the created pull request in a fresh `review-<k>/` folder and post its report as one comment; skipped with `--no-review` | `csharp-reviewer` | `review.md` (copied from `review-<k>/`) |
-
-All subagents follow `SOUL.md` and use the stage prompts in `prompts/`; the C# reviewer uses `.claude/skills/review-pr/prompts/review.md`. Their roles and tool permissions are described in `agents/`.
-
-Stage 1 determines the base branch: the `--base` value if it was given, otherwise the repository default branch (`gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`). It records the base in `branch.md`. All later stages, including the pull request target, use this recorded value; never assume `main`.
-
-Stages 4 and 5 do not commit. They leave their changes in the working tree and list every changed file in their output file, so stage 6 can commit exactly these files.
-
-### Stage results
-
-After each stage, read the `Status:` line of its output file. Continue only when it has the required value:
-
-| # | Stage | Output | Required to continue |
-|---|---|---|---|
-| 1 | Prepare | `branch.md` | `Status: done` |
-| 2 | Plan | `plan.md` | `Status: ready` |
-| 3 | Implement | `implementation.md` | `Status: done` |
-| 4 | Verify | `qa-report.md` | `Status: passed` |
-| 5 | Document | `docs.md` | `Status: done` |
-| 6 | Publish | `pr.md` | `Status: done` |
-| 7 | Review | `review.md` | – (final stage; see **Stage 7**) |
-
-The existence of an output file is not proof that the stage succeeded. If the file is missing, has no `Status:` line, or reports any other value, stop immediately and do not start the next stage. In particular, never start the planner unless `branch.md` reports `Status: done`, and never start publishing unless `docs.md` reports `Status: done`.
-
-### Stage 6: publish sequence
-
-Run these steps in order. If a step before the push fails, stop without pushing and without creating the pull request. If the push or the pull request creation fails, the branch may already be on `origin`; `prompts/pr-generator.md` defines how the Release & PR agent checks and records the actual publication state.
-
-1. **Confirm verification.** `qa-report.md` must report that the build and all tests passed.
-2. **Check the working tree.** Run `git status --porcelain`. Every changed or new file must be listed in `qa-report.md` or `docs.md`. If any other file is changed or untracked, stop and report it; do not commit it.
-3. **Commit remaining changes.** Stage only the listed files, by explicit path; never use `git add -A` or `git add .`. Commit QA repairs and documentation separately, using the commit format from `SOUL.md` (section 7), for example `fix(OVP-T3-<nn>): ...` and `docs(OVP-T3-<nn>): ...`. Before each commit, run `git diff --cached --check`.
-4. **Confirm a clean working tree.** `git status --porcelain` must be empty and `git diff --check` must pass. Files in `.issue-to-pr/` are ignored by git and are never committed.
-5. **Validate the full branch diff.** Run `git fetch origin <base>` and `git diff --check origin/<base>...HEAD`. This checks every commit of the branch, not only pending changes.
-6. **Push.** `git push -u origin <branch>`.
-7. **Create the pull request.** `gh pr create --base <base> --head <branch> --title "<title>" --body-file <file>`, with the title and body defined in `SOUL.md` (section 7). Record the URL in `pr.md`.
-
-Never merge the pull request.
-
-### Stage 7: review
-
-Run this stage only if `pr.md` reports `Status: done` with a pull request URL, and `--no-review` was not given. It reuses the C# reviewer of `/review-pr` (`.claude/agents/csharp-reviewer.md`), with the same report format and boundaries.
-
-1. **Create a fresh review folder.** List the existing review folders of this run folder with Glob (`.issue-to-pr/<number>/review-*`) and create the next free one: `review-1` if there is none, otherwise the highest number plus one. All review artifacts of this stage are written to and read from this new folder only; never read a file from another `review-*` folder or an existing `review.md` in the run folder.
-2. **Ingest the pull request.** Run `gh pr view <pr_number> --json number,title,body,state,isDraft,isCrossRepository,author,baseRefName,headRefName,headRefOid,url,additions,deletions,files` and write the result to `pr.json` in the review folder. Copy `issue.json` from the run folder into the review folder, so the reviewer knows the task.
-3. **Review.** Invoke the `csharp-reviewer` subagent with the pull request number, the review folder as its run folder, build verification enabled, and `headRefOid` as the head commit. The reviewer builds and tests the published head independently of stage 4, because stage 6 may have added documentation commits, for example a regenerated `docs/openapi.json`.
-4. **Check the report.** Accept `review.md` in the review folder only if its first line is `Status: done` and its `Head:` line equals `headRefOid` from `pr.json` in the same folder. Because the folder was created empty in step 1, the report can only come from this run.
-5. **Re-check the pull request.** Run `gh pr view <pr_number> --json state,headRefOid`. If the pull request is no longer open or has another head commit, do not post.
-6. **Publish.** Write everything in `review.md` after the first line that consists only of `---` to `comment.md` in the review folder and post it with `gh pr review <pr_number> --comment --body-file <review folder>/comment.md`. If that fails, use `gh pr comment <pr_number> --body-file <review folder>/comment.md`. Post exactly one comment.
-7. **Store the result.** Copy the accepted `review.md` from the review folder to `.issue-to-pr/<number>/review.md`, replacing any older file, so the result is stored with the other stage outputs. This copy is written only from the accepted report of the current run and is never used as input.
-
-The review never triggers code changes: do not repair findings, commit, push, approve, request changes or merge. Blocking findings are reported in the final report for a human to decide.
-
-Stage 7 cannot undo stage 6. If it fails at any step (subagent unavailable, missing `review.md`, `Status: failed`, wrong `Head:`, the pull request changed, posting failed), do not stop the workflow as failed: the pull request exists and stays as it is. Record the reason and report it under **Review** in the final report.
-
-## 6. Stop conditions
-
-These stop conditions apply to stages 1–6. Stage 7 runs after the pull request exists and follows its own failure rules in **Stage 7**: it never stops the workflow as failed.
-
-Stop the workflow and report the reason if:
-
-- the input is invalid or the issue cannot be used (sections 1 and 2),
-- `SOUL.md` is missing (section 3),
-- the working tree is not clean before stage 1,
-- a subagent of stages 1–6 is not available or does not produce its output file,
-- a stage output file does not report the required status from **Stage results**, for example `branch.md` with `Status: failed`, `plan.md` with `Status: blocked`, `implementation.md` with `Status: failed`, `qa-report.md` with `Status: failed` after at most 4 verification runs, `docs.md` with `Status: failed` or `pr.md` with `Status: failed`,
-- stage 6 finds unexpected or unrelated changes in the working tree,
-- any `git diff --check` validation in stage 6 fails.
-
-Never leave the repository in a half-finished state without saying so. When the workflow stops, reply with the failure report from section 7 instead of the summary.
-
-## 7. Final report
-
-When all stages succeed, reply with a short summary:
-
-- issue number and title,
-- branch name and pull request URL,
-- build and test result, including the number of repair cycles,
-- path to the run folder with all stage outputs,
-- **Review:** the verdict and the number of findings by severity from `review.md`, with one line per `blocking` finding (file, line and summary), and whether the comment was posted; or `skipped (--no-review)`, or `failed: <reason>` if stage 7 did not complete.
-
-When the workflow stops, reply with a failure report:
-
-- issue number and title,
-- the failed stage, its output file and the reason from that file,
-- the current branch (`git branch --show-current`) and the last stage that succeeded,
-- the publication state: whether the branch exists on `origin` and whether a pull request was created, as recorded in `pr.md` (or "not pushed" if stage 6 did not start),
-- the remaining actions needed to finish the issue,
-- path to the run folder with all stage outputs.
+Report original issue, exact base/candidate SHA, run path, attempts, actual SDK/build/test/audit evidence, counts/warnings, original AC coverage and independent review, publication state and optional post-review. On any failure identify stage, blocker, evidence location and actual remote state (or unverified). Do not promise success from historical benchmark evidence.

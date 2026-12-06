@@ -118,8 +118,13 @@ Chybové odpovědi používají standardní ASP.NET Core `ProblemDetails`.
 
 Každý úkol musí mít neprázdné pole `userId` (1–100 znaků) v těle `POST /api/todos`, `POST /api/todos/repeat` a `PUT /api/todos/{id}`. Jde o jednoduchý štítek, ne o autentizaci. `GET /api/todos?userId=karel` vrátí jen úkoly daného uživatele („Moje úkoly“); porovnání je přesné, rozlišuje velikost písmen a lze ho kombinovat s `isCompleted`. Podrobnosti popisuje [dokumentace OpenAPI](docs/OpenAPI.md) (v angličtině).
 
-
 Stávající JSON bez platného vlastníka zůstane zachován a jeho načtení selže; před spuštěním proveďte zálohovanou offline migraci s explicitními skutečnými vlastníky. REST a MCP nemají autentizaci; demo porty ponechte na loopbacku nebo důvěryhodné izolované síti. `/health` je kontrola dostupnosti procesu, nikoli připravenosti úložiště.
+
+Pokud používáte pouze demonstrační data vytvořená před zavedením povinného vlastníka, zastavte všechny instance API a odstraňte nakonfigurovaný soubor `data/todos.json`. Relativní cesta se vyhodnocuje vůči pracovnímu adresáři aplikace. Při dalším přístupu k úložišti se ukázková data znovu vytvoří, pokud je jejich generování povoleno.
+
+Při demonstraci v Dockeru lze sdílený datový svazek odstranit příkazem `docker compose down -v`. Kontejnery následně spusťte pomocí `docker compose up -d`.
+
+Tento postup je určen pouze pro postradatelná demonstrační data. Skutečná data místo odstranění zálohujte a migrujte.
 
 ### Optimistic concurrency
 
@@ -252,7 +257,7 @@ Lokální spuštění, kontrakty nástrojů a omezení popisuje [dokumentace MCP
 
 ## Agentní workflow
 
-Skill `/issue-to-pr` pro Claude Code autonomně implementuje GitHub issue a vytvoří ověřený pull request. Podrobnosti popisuje [dokumentace skillu](.claude/skills/issue-to-pr/README.md).
+Skill `/issue-to-pr` pro Claude Code implementuje GitHub issue, dokončí dokumentaci a OpenAPI před závěrečnou QA a před publikací přesného kandidáta vyžaduje nezávislé review a kontrolní bránu v Pythonu. Vyžaduje Python 3.10+, Git, GitHub CLI a .NET 10. Schválení a merge zůstávají na člověku. Podrobnosti popisuje [dokumentace skillu](.claude/skills/issue-to-pr/README.md).
 
 Návrh workflow, jeho vyhodnocení na ukázkových issues včetně C# revieweru a srovnání s GitHub Copilotem popisuje [technická zpráva](docs/issue-to-pr.md) (v angličtině).
 

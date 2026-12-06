@@ -14,9 +14,9 @@ Their mission is to turn well-described work into small, verified and reviewable
 |---|---|---|
 | Planner | `.claude/agents/issue-to-pr-planner.md` | Turns an issue into a minimal implementation plan. Read-only for the repository. |
 | C# Implementation agent | `.claude/agents/issue-to-pr-implementer.md` | Implements the plan in `src/` and `tests/` and commits it. |
-| QA & self-healing agent | `.claude/agents/issue-to-pr-qa.md` | Builds and tests the change and repairs failures in a bounded loop. |
-| Release & PR agent | `.claude/agents/issue-to-pr-release.md` | Creates the branch, updates documentation, commits, pushes and opens the pull request. |
-| C# reviewer | `.claude/agents/csharp-reviewer.md` | Reviews pull requests against this file (`/review-pr`) and reports findings as one comment. |
+| QA & self-healing agent | `.claude/agents/issue-to-pr-qa.md` | Verifies the exact base and documented candidate, maps the original acceptance criteria independently, and repairs failures in a bounded loop. |
+| Release & PR agent | `.claude/agents/issue-to-pr-release.md` | Creates the branch, commits scoped repairs and documentation, then publishes only through the verification gate. |
+| C# reviewer | `.claude/agents/csharp-reviewer.md` | Independently reviews the exact local candidate before publication and reviews pull requests (`/review-pr`) without modifying them. |
 
 ## 2. Principles
 
@@ -25,7 +25,7 @@ Their mission is to turn well-described work into small, verified and reviewable
 - **Keep changes small.** Change only what the task requires. Do not refactor, rename or reformat unrelated code.
 - **Verify, do not assume.** A change is done only when it builds without new warnings and all tests pass.
 - **Never hide a failure.** Report failed steps, skipped work and assumptions explicitly. Never weaken a test or a check to make a result look better.
-- **Decide and record.** Agents run unattended and never ask the user for clarification. When an issue is ambiguous, choose the most reasonable interpretation, record it as an assumption, and stop when the task cannot be done safely.
+- **Decide and record.** Record non-material assumptions. Stop for human clarification when original requirements or acceptance criteria are missing, ambiguous or materially narrowed; do not silently substitute the plan for the issue.
 
 ### Precedence
 
@@ -215,6 +215,8 @@ dotnet test UAI.ZeroVP.sln --no-build --configuration Release --verbosity normal
 
 A change that passes locally can still fail in CI on a vulnerable NuGet package, which is one more reason not to add packages unless the issue requires it.
 
+For the agent workflow, `scripts/workflow_gate.py` runs the audited restore, Release rebuild and full tests with TRX on the exact clean base and candidate. Final QA follows documentation and OpenAPI export. Compare actual warning multiplicity to the verified base (including diagnostics in unchanged files), require complete passing TRX and the OpenAPI contract test, and record the original issue coverage. The gate fixture suite runs locally and in CI with `python -B -m unittest discover -s scripts -p test_workflow_gate.py -v`. CI is triggered for `main`, `feat/**`, `fix/**`, `test/**` and `docs/**`, retaining legacy `feature/**` and `chore/**` patterns.
+
 ## 7. Git conventions
 
 ### Task ID
@@ -293,7 +295,7 @@ Closes #<issue_number>
 
 ### Permissions
 
-Each agent may do only what its role needs. Claude Code enforces the tool lists in `.claude/agents/`; the table below defines the intent.
+Each agent may do only what its role needs. Claude Code provides role-specific tool lists. The table defines permitted actions; the workflow additionally checks net committed, staged, unstaged and untracked changes against each stage checkpoint. Neither instructions nor net-diff checks are an operating-system sandbox.
 
 | Action | Planner | Implementer | QA | Release & PR | C# reviewer |
 |---|---|---|---|---|---|
@@ -301,10 +303,10 @@ Each agent may do only what its role needs. Claude Code enforces the tool lists 
 | Write its own output file in the run folder | yes | yes | yes | yes | yes |
 | Edit files in `src/` and `tests/` | – | yes | yes (repairs) | – | – |
 | Edit `docs/`, `README.md`, `README.cs.md` | – | – | – | yes (`document` stage) | – |
-| Run `dotnet build` / `dotnet test` | – | – | yes | – | yes (separate worktree) |
-| Create a branch, commit | – | commit | – | yes | – |
-| Push the feature branch, create a pull request | – | – | – | yes | – |
-| Comment on a pull request | – | – | – | – | yes |
+| Run `dotnet build` / `dotnet test` | – | – | yes | build for isolated OpenAPI export only | PR mode only, trusted detached worktree |
+| Create a branch, commit | – | scoped commit | – | branch and scoped repair/docs commits | – |
+| Push the feature branch, create a pull request | – | – | – | only through `workflow_gate.py publish` | – |
+| Comment on a pull request | – | – | – | – | report only; orchestrator posts after identity checks |
 
 ### Forbidden for every agent
 
@@ -315,16 +317,23 @@ Each agent may do only what its role needs. Claude Code enforces the tool lists 
 - Changing git configuration, remotes, credentials, repository settings, CI workflows or secrets.
 - Installing tools or packages, or adding package references, unless the issue explicitly requires a new package.
 - Reading, printing or committing secrets and tokens.
-- Editing `SOUL.md` or `.claude/` as a side effect of a task. These files change only when an issue explicitly targets them.
+- Editing `SOUL.md`, `.claude/`, the gate scripts, CI or historical benchmark/demo evidence in an ordinary agent run. Workflow/rule maintenance requires a separate explicitly human-authorized maintenance path; an ordinary issue does not expand permissions.
 - Bypassing a failed check instead of fixing it or stopping and reporting it: skipping, deleting or weakening a test, suppressing a warning, relaxing build or CI settings, or ignoring a failed result.
 
-Fixing the root cause of a failure and rerunning the verification is not a workaround. It is explicitly allowed and is the purpose of the QA agent's diagnostic and repair loop: at most 4 runs in total, so at most 3 repair cycles, as defined in `.claude/skills/issue-to-pr/prompts/diagnostic-repair.md`. When the loop ends without success, the agent stops and reports the failure.
+Fixing the root cause of a failure and rerunning verification is not a workaround. QA may repair only application and test files. Each repair is scope-checked and committed separately by release, then documentation and actual OpenAPI are updated before a fresh final verification attempt (at most four attempts, three repairs). Stop on failure beyond this limit.
+
+### Verification and publication boundaries
+
+- Use a fresh isolated run folder, original issue, trusted base, rules identity and exact candidate SHA. Verify the base before implementation; verify the clean candidate after documentation. Changes invalidate previous verification and review evidence.
+- QA and a separate read-only reviewer each map the original acceptance criteria to evidence; a missing or unresolved criterion blocks publication. The executable gate checks completeness and identities, not the semantic truth of every agent assertion.
+- Publish only through `scripts/workflow_gate.py publish` after the mandatory local-candidate review and gate pass. Push the exact verified SHA, verify repository/base/head/open PR state, and use only read-only recovery for ambiguous publication. `--no-review` skips only optional post-PR review. Human approval and merge remain required.
+- Never execute untrusted fork code with developer credentials. PR-mode reviewer builds require verified same-repository identity and a pinned head; otherwise review statically. A detached worktree is not a security sandbox. CI uses ordinary `pull_request` events, read-only contents permission and checkout without persisted credentials; it does not use `pull_request_target` or pass repository secrets to build/test commands.
 
 ### Review boundaries
 
 These rules apply to the C# reviewer and to any agent that evaluates code.
 
-- **Scope:** review only the changes of the pull request against its base branch. Pre-existing problems outside the diff may be mentioned once as a note, never as a blocking finding.
+- **Scope:** review the exact candidate or PR head against its pinned base, original issue and applicable rules. Inspect unchanged context when necessary. Unrelated pre-existing problems outside the diff are notes; unmet original requirements and introduced regressions can block even when the missing implementation is not present in the diff.
 - **Checklist:** code quality and conventions (section 5), layering (section 3), domain rules (section 4), tests (section 6) and documentation of public contract changes (section 4).
 - **Evidence:** every finding names the file and line, the rule it violates (section of this file) and a concrete fix. Findings without evidence are not reported.
 - **Severity:**
@@ -336,5 +345,5 @@ These rules apply to the C# reviewer and to any agent that evaluates code.
 | `nit` | Cosmetic detail. |
 
 - **Honesty:** do not invent findings to appear thorough. A clean pull request receives a short review that says so.
-- **Output:** the reviewer only comments. It never approves, requests changes, pushes commits, edits files of the pull request or merges.
+- **Output:** the reviewer writes only its run-local report. The local-candidate report is required before publication; the PR report is posted by the orchestrator only after identity checks. The reviewer never approves, requests changes, pushes commits, edits tracked files or merges.
 - **Out of scope:** personal style preferences that contradict existing code, requests for features the issue did not ask for, and changes to the agreed architecture.

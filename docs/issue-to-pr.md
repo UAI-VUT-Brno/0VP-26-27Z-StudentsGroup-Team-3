@@ -2,6 +2,44 @@
 
 Technical report, workflow description and evaluation, team 3, course 0VP 26/27Z.
 
+## Current workflow (OVP-T3-34)
+
+The current implementation uses the existing five Claude Code subagents and an executable Python 3.10+ standard-library helper, `scripts/workflow_gate.py`. The original issue, rather than a planner paraphrase, defines acceptance. The nine-stage workflow is:
+
+| Stage | Responsibility |
+|---|---|
+| 1 Prepare | Verify trusted repository and base, create a clean branch and isolated manifest |
+| 2 Baseline | Audited restore, Release rebuild, complete TRX and baseline warnings |
+| 3 Plan | Map the original issue and explicit acceptance checklist |
+| 4 Implement | Scoped application and test changes with explicit commits |
+| 5 Document | Finalize docs and regenerate actual OpenAPI when affected; commit candidate |
+| 6 Final QA | Verify exact clean SHA, record independent original-criterion coverage |
+| 7 Independent review | Separate read-only candidate review and mandatory executable gate |
+| 8 Publish | Push only verified SHA and verify open same-repository PR identity |
+| 9 Post-PR review | Optional fresh review with identity guard before posting |
+
+Run `/issue-to-pr <issue> [--base <branch>] [--dry-run] [--no-review]` from a clean trusted repository. `--no-review` skips only stage 9. Missing or ambiguous acceptance criteria require human clarification. The standalone `/review-pr` remains available. See the [skill instructions](../.claude/skills/issue-to-pr/README.md) for usage.
+
+### Evidence and failure handling
+
+Every run uses `.issue-to-pr/<issue>/<uuid>/` with original issue, manifest, baseline, fresh verification attempts, candidate pointer, independent coverage and review artifacts, and publication state. The helper validates the base/candidate/rules identities, complete TRX, original acceptance checklist, warnings relative to baseline, evidence hashes and latest attempt. Documentation precedes final QA; any repair is separately scope-checked and committed, followed by documentation and new verification. Four attempts and three repair cycles are the maximum. Blocking findings, incomplete evidence or changed identity prevent publication. Recovery is read-only and reports ambiguous remote state rather than attempting an alternative push. Human approval and merge are not automated.
+
+The net-diff policy checks permitted paths at stage boundaries and protects rules, CI, gate scripts and historical evidence from ordinary tasks. It is not a filesystem sandbox or a proof that agent-written semantic evidence is correct. The independent reviewer must evaluate the actual implementation; human review remains necessary. The local PR reviewer does not execute fork or unverifiable head code with developer credentials.
+
+The workflow gate fixture suite is executable offline and in CI:
+
+```sh
+python -B -m unittest discover -s scripts -p test_workflow_gate.py -v
+```
+
+The fixtures are synthetic and do not establish that the revised Claude Code workflow completed a live issue-to-PR run.
+
+---
+
+## Historical report (before OVP-T3-34)
+
+Sections 1–8 below describe the earlier workflow and actual benchmark/demo observations as recorded before the corrective hardening. Statements about stage order, permissions, implementation without executable code and suggested follow-ups refer to that earlier version, not the current workflow above. The original measurements and benchmark restoration references are retained.
+
 ## 1. Summary
 
 `/issue-to-pr` is an agentic workflow for the UAI.ZeroVP ToDo REST API (.NET 10). Given a GitHub issue, it creates a feature branch, implements the change across the DTO, Data and API layers, writes xUnit tests, verifies the build and tests with a bounded self-healing loop, updates documentation, opens a pull request with `gh`, and finally runs the C# reviewer on that pull request, which posts one review comment. It runs in Claude Code and consists only of Markdown files: the orchestrator skill, five subagents, stage prompts and the rules in `SOUL.md` in the repository root. It contains no executable code. The C# reviewer can also be run on any pull request with `/review-pr`.

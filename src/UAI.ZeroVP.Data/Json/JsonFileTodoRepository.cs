@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
@@ -86,12 +86,6 @@ public sealed class JsonFileTodoRepository : ITodoRepository
                 // Approved exception: await only a genuine cross-process lock collision.
                 await Task.Delay(remaining < LockRetryInterval ? remaining : LockRetryInterval,
                     cancellationToken).ConfigureAwait(false);
-                cancellationToken.ThrowIfCancellationRequested();
-                if (stopwatch.Elapsed >= LockTimeout)
-                {
-                    throw new TimeoutException(
-                        $"Could not acquire storage lock for '{_filePath}'.", ex);
-                }
             }
         }
     }
@@ -131,6 +125,12 @@ public sealed class JsonFileTodoRepository : ITodoRepository
                 "Corrupted JSON storage copied from '{FilePath}' to '{BackupPath}' before replacement.",
                 _filePath, backupPath);
             return recovered;
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException(
+                $"Corrupted JSON storage at '{_filePath}'. " +
+                "Original preserved; restore or repair the file before retrying.", ex);
         }
 
         if (document is null)

@@ -14,17 +14,19 @@ Fetch the base branch and the pull request head without touching the main workin
 
 ```bash
 git fetch origin <base>
+git rev-parse FETCH_HEAD
+# Stop unless this equals the pinned base SHA.
 git fetch origin pull/<number>/head
 git rev-parse FETCH_HEAD
 ```
 
 The result must equal the head commit given by the orchestrator (`headRefOid` from `pr.json`). If it differs, the pull request received new commits after ingestion, so its metadata no longer matches the code. Do not review either commit: write `Status: failed` with `Reason: head changed during review (expected <headRefOid>, fetched <sha>)` and stop. The orchestrator then reports that the review must be run again. Use the matching commit as `<sha>` below.
 
-- Changed files: `git diff --stat origin/<base>...<sha>`
-- Changes of one file: `git diff origin/<base>...<sha> -- <path>`
+- Changed files: `git diff --stat <pinned-base-sha>...<sha>`
+- Changes of one file: `git diff <pinned-base-sha>...<sha> -- <path>`
 - Full content of a file at the head: `git show <sha>:<path>`
 - Search the code at the head: `git grep <pattern> <sha>`
-- Whitespace problems in the whole change: `git diff --check origin/<base>...<sha>`
+- Whitespace problems in the whole change: `git diff --check <pinned-base-sha>...<sha>`
 
 Always read the full file at the head for every changed C# file, not only the diff hunks. Many problems, such as a missing test or a wrong layer, are visible only in context.
 
@@ -44,8 +46,8 @@ git worktree remove --force <run folder>/worktree
 git worktree prune
 ```
 
-- Record the build result, the warnings located in changed files, and the test totals (passed, failed, skipped).
-- A failed build, a failing test or a new warning in a changed file is a `blocking` finding. Name the failing test or the warning code and file.
+- Record the build result, all warnings and their provenance (unverified if no comparable baseline), and the test totals (passed, failed, skipped).
+- A failed build, a failing test or a demonstrably new warning relative to a verified baseline is a `blocking` finding. Name the failing test or the warning code and file.
 - Always remove the worktree, also when the build or tests fail. If removal fails, mention it in the report.
 - When verification is disabled (`--no-build`), write `Verification: skipped` and do not claim anything about build or test results.
 
@@ -79,7 +81,7 @@ Rules for findings:
 - Every finding names the file, the line at the pull request head, the rule (`SOUL.md` section and rule name) and a concrete fix.
 - Determine line numbers from the file at the head (`git show <sha>:<path>`), not from your memory of the diff.
 - Report each problem once. If the same problem occurs in several places, list the places in one finding.
-- Problems outside the diff may be mentioned under **Notes**, never as findings.
+- Problems outside the diff may be mentioned under **Notes**, except when they establish missing original issue coverage or an applicable blocking project-rule violation.
 - Do not report personal preferences that contradict existing code, or features the issue did not ask for.
 - Do not invent findings to appear thorough. A clean pull request gets a short report with no findings. Report at most 10 findings; if there are more, keep all `blocking` findings and the most important others, and say how many were omitted.
 
@@ -142,3 +144,7 @@ If the review cannot be completed (for example the head cannot be fetched), writ
 Status: failed
 Reason: <what failed and why>
 ```
+
+## T3-34 checks (apply before the existing method)
+
+PR mode requires explicit trusted repository metadata and pinned base/head identities from the orchestrator. Build only a verified same-repository head; missing or ambiguous metadata disables execution. A detached worktree is not a sandbox. Read the original issue when available and record `Issue coverage: unavailable` when absent; never imply original acceptance was verified without it. Inspect the application rules in SOUL: genuine async/cancellation, no prohibited blocking constructs or avoidable timed waiting, legitimate memory-only completed Tasks, mandatory write/entity/response owner and optional filter, storage invariants and recovery, snapshot and atomic optimistic checks. Review omitted original criteria as blocking, not merely unrelated pre-existing issues. Do not classify a warning as existing solely by changed-file location; when no comparable verified baseline exists, report warning provenance as unverified. The mandatory independent *local-candidate* review is defined separately in `candidate-review.md` and does not require PR metadata.

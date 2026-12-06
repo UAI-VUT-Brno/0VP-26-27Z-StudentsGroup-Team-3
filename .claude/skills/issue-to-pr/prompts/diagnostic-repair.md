@@ -1,165 +1,33 @@
-# Diagnostic repair prompt
+# QA: exact-candidate verification and bounded repair
 
-Use this method to verify the implementation and repair failures in a bounded loop.
+Read `SOUL.md`, `issue.json`, `manifest.json`, `plan.md`, `implementation.md`, `docs.md` as appropriate to the stage. Stop when a required file or identity is missing. The plan is not a substitute for the original issue. Independently read the original scope and compare each acceptance criterion against full candidate files and tests; do not adopt a planner's omitted requirement as intentional. Escalate ambiguity to the owner rather than inventing a resolution.
 
-## Terms
+## Baseline and final QA
 
-- **Run:** one build and test execution. Runs are numbered `1` to `4`.
-- **Initial run:** run 1, before any repair. It measures the first-attempt pass rate and is not a repair cycle.
-- **Repair cycle:** one round of diagnosis and code changes, followed by the next run.
-- **Ceiling:** at most **4 runs** in total, including the initial run, so at most **3 repair cycles**. This is the "4 attempts" limit in `SKILL.md`.
-- **Changed files:** files changed on this branch, that is the output of `git diff --name-only origin/<base>...HEAD` (base branch from `branch.md`) together with the files listed by `git status --porcelain`.
-- **New warning:** a build warning reported in a changed file. `SOUL.md` (section 5) forbids new warnings, so it must be repaired.
-- **Existing warning:** a build warning reported in a file that is not changed on this branch. It is recorded but does not fail the run.
+Run `python scripts/workflow_gate.py baseline --run <run>` before implementation. The trusted base must be clean and its SHA must match the manifest. The helper captures SDK, NuGet restore/audit, fresh Release rebuild, full test/TRX logs and warning multiset. If this fails, stop; do not use historical warnings or test counts.
 
-## 1. Verification run
+After release has documented the actual code, regenerated OpenAPI if needed, and committed all listed changes, run `python scripts/workflow_gate.py verify --run <run>`. It creates a new attempt and invalidates earlier PASS evidence. It requires actual zero exit codes, complete nonempty TRX counts, no skipped/failed tests, runtime OpenAPI contract test and no new warnings relative to baseline (including warnings in unchanged files). A candidate or docs change after verification invalidates the result. Do not overwrite or handwrite `manifest.json`, `candidate.json`, `verification.json`, logs or TRX.
 
-Create the folder `<run folder>/qa/` and run both commands from the repository root. Write the full output of each run to log files named after the run number (`1` for the initial run, then `2` to `4`).
+## Coverage matrix
 
-PowerShell:
+Read the current `candidate.json` verbatim. From `manifest.json.criteria` (derived from the original issue) produce `<run>/<attempt>/coverage.json` with this exact schema:
 
-```powershell
-$env:DOTNET_CLI_UI_LANGUAGE = "en"
-dotnet build UAI.ZeroVP.sln --configuration Release *> <run folder>/qa/run-<n>-build.log
-dotnet test UAI.ZeroVP.sln --configuration Release --no-build --logger "trx;LogFileName=run-<n>.trx" --results-directory <run folder>/qa *> <run folder>/qa/run-<n>-test.log
+```json
+{
+  "identity": {"run_id":"...","attempt":"attempt-1","base_sha":"...","candidate_sha":"...","rules_sha":"...","issue_sha":"...","docs_sha":"...","openapi_sha":"..."},
+  "status": "passed",
+  "criteria": [
+    {"id":"AC1","text":"exact original checklist text","status":"covered","evidence":["src/...:line","ActualTestName — passed in current TRX"]}
+  ]
+}
 ```
 
-Bash:
+All original criteria must appear exactly once, with exact text. Evidence must support each criterion: full source, actual executed tests, docs and other required runtime evidence. Check original requirements outside the checklist as well; a missing or materially narrowed requirement is a blocker. If any row is unresolved or verification did not pass, write status `failed`, use `unresolved` for that row with reason, and stop rather than invent evidence. Never claim a platform or integration run from static inspection. The independent reviewer repeats the original-issue assessment separately.
 
-```bash
-export DOTNET_CLI_UI_LANGUAGE=en
-dotnet build UAI.ZeroVP.sln --configuration Release > <run folder>/qa/run-<n>-build.log 2>&1
-dotnet test UAI.ZeroVP.sln --configuration Release --no-build --logger "trx;LogFileName=run-<n>.trx" --results-directory <run folder>/qa > <run folder>/qa/run-<n>-test.log 2>&1
-```
+## Repair loop
 
-- `DOTNET_CLI_UI_LANGUAGE=en` makes the output English on any system language, so diagnostics are always in the same format.
-- If the build fails, skip the test command for this run.
-- Take test results from the `.trx` file (counts and failed tests with their messages), because it does not depend on the console language.
-- Collect every `warning` line from the build log with its file, line, code and message, and sort it into new and existing warnings using the changed files.
+On a failed verification, record the exact error code, file/line or test name and expected/actual result. Read the underlying source, establish root cause, and apply the smallest fix to `src/` or `tests/` only. Never remove/skip/relax tests, suppress warnings, change CI or rules, install dependencies, or modify public behavior outside the issue. New warnings in unchanged files are new if absent from the verified baseline; changed-file location does not classify warnings. If diagnostics are environmental, ambiguous, out of scope, or repeat twice, stop. Maximum four total final-QA attempts, three repairs. A repair invalidates the prior candidate and all evidence; leave explicit paths uncommitted. The orchestrator checks repair scope and exact paths, then release commits the repairs separately. Return to the release documentation stage, regenerate any changed contract artifact, commit clean candidate, and rerun full verification. Do not merely rerun a subset of tests.
 
-The run **passes** when the build succeeds, every test passes and there are no new warnings. Then go to step 5.
+## Human-readable report
 
-## 2. Classify the failure
-
-Read the logs and classify every problem:
-
-| Class | How to recognize it | Action |
-|---|---|---|
-| Compiler error | `error CSxxxx` in the build log | Repair |
-| New warning | `warning` in the build log for a changed file | Repair |
-| Failing new test | A test added in this branch fails (see `implementation.md`) | Repair code or test, see step 3 |
-| Regression | An existing test fails | Repair the production code |
-| Existing warning | `warning` in the build log for a file not changed on this branch | Record only; do not repair |
-| Environment problem | `dotnet` not found, restore or NuGet error, file locked by a running process, SDK missing | **Stop.** Code changes cannot fix it. |
-
-Collect for each problem: the file, the line, the error or warning code or test name, and the message.
-
-## 3. Diagnose before you change anything
-
-For each problem, write down a short diagnosis before editing:
-
-1. **What failed:** the exact error, warning or assertion, with the expected and actual values.
-2. **Root cause:** why it failed, based on the code you have read, not on a guess. Read the whole file around the reported line.
-3. **Fix:** the smallest change that removes the cause.
-
-Decide which side is wrong:
-
-- **Regression:** the production code is wrong. Never change the existing test.
-- **Failing new test:** compare the test with the acceptance criteria in `plan.md`. If the code does not do what the plan requires, fix the code. If the test asserts something the plan does not require, or has a setup mistake, fix the test and keep it as strict as the plan requires.
-- **New warning:** fix the code that causes it. Never suppress it with `#pragma warning disable`, `<NoWarn>` or a changed project setting.
-
-Common compiler errors and warnings:
-
-| Code | Typical cause in this repository | Typical fix |
-|---|---|---|
-| CS0246 | Type not found | Add the missing `using`, or correct the type name |
-| CS0103 | Name does not exist | Correct the name, or declare the missing member |
-| CS1061 | Member does not exist on the type | Use the correct member; check the type definition |
-| CS7036 | Missing required argument | Update every call site, including tests and test helpers |
-| CS0535 | Interface member not implemented | Implement it in **both** `InMemoryTodoRepository` and `JsonFileTodoRepository` |
-| CS9035 | Required member not set | Set every `required` property in object initializers, such as `Id`, `Title`, `CreatedAtUtc` on `TodoItem` |
-| CS0029, CS1503 | Type mismatch | Convert explicitly, or correct the type |
-| CS1591 | Missing XML comment on a public member (warning) | Add a `/// <summary>` |
-| CS8600–CS8625 | Nullable reference warning | Handle `null` explicitly or correct the nullability of the type |
-
-When many errors appear, fix the first ones first: later errors are often consequences of earlier ones. Repair errors and failing tests before new warnings.
-
-## 4. Repair and run again
-
-- Change only what your diagnosis requires. Keep the plan's design; do not rewrite working code.
-- Follow `SOUL.md` while repairing, the same as the implementer does.
-- After repairing, start the next run (step 1).
-
-Stop the loop with `Status: failed` when:
-
-- run 4 does not pass (the ceiling is reached); this includes new warnings that remain after run 4,
-- the same failure (same error, warning code or test name and the same message) remains after two consecutive repair cycles, because further attempts are unlikely to help,
-- an environment problem occurs,
-- a repair would require breaking a rule, changing files outside `src/` and `tests/`, suppressing a warning or weakening a test.
-
-When you stop early, do not start the remaining runs. Record the reason under **Remaining failures**.
-
-## 5. Final check
-
-When the run passes:
-
-- run `git status --porcelain` and list every file you changed or created; these are the files stage 6 will commit,
-- run `git diff` and confirm that every change belongs to a repair you recorded,
-- confirm that no file outside `src/` and `tests/` was changed by you,
-- confirm that the last build reported no new warnings, and list existing warnings under **Warnings**.
-
-## 6. Write the report
-
-Write `qa-report.md` in exactly this format:
-
-```markdown
-# QA report: #<issue number> <issue title>
-
-Status: passed | failed
-First run passed: yes | no
-Runs: <1-4>
-Repair cycles: <0-3>
-Final result: <passed>/<total> tests passed, build <succeeded | failed>, <n> new warnings, <n> existing warnings
-
-## Runs
-
-| Run | Build | Tests passed / total | New warnings | Problems found | Files changed by the following repair |
-|---|---|---|---|---|---|
-| 1 | succeeded / failed | 162 / 164 | 1 | CS1061 in `src/...`, 2 failing tests, CS1591 in `src/...` | `src/...` |
-
-## Diagnoses
-
-### Repair cycle 1
-
-- **Problem:** <error or warning code or test name, file and line, message>
-- **Root cause:** <why>
-- **Fix:** <what was changed>
-
-## Files changed by repairs
-
-- `src/...`
-
-(None if the initial run passed.)
-
-## Warnings
-
-### New warnings in changed files
-
-- <code, file and line, message, or None>
-
-### Existing warnings in unchanged files
-
-- <code, file and line, message, or None>
-
-## Remaining failures
-
-- <errors, failing tests or new warnings left when Status is failed, the reason for stopping, or None>
-
-## Notes
-
-- <environment details, or None>
-
-Logs: `<run folder>/qa/`
-```
-
-`Status: passed` requires a successful build, all tests passing and no new warnings in the last run.
+Write `<run>/qa-report.md` with original issue, `Status: passed | failed`, run/base/candidate/attempt/rules identity, SDK, actual exit codes, total/executed/passed/failed/skipped counts and TRX locations, baseline/new warnings, diagnoses, explicit repair paths, remaining failures and coverage file path. On failure mark missing results as unavailable, never zero or passed by assumption. Only the helper's current successful verification plus complete independent original-issue coverage can yield passed. No publication or commit by QA.
