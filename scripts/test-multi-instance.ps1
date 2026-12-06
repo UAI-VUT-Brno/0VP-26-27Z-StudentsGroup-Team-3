@@ -206,6 +206,159 @@ try {
 
     Write-Host "[PASS] HTTP 409 and stale-write protection"
 
+    # Release two independent writers using the same current version.
+    $raceVersion = [long]$updated.version
+    $raceJobs = @()
+    $raceName = "ZeroVP-Race-" + [Guid]::NewGuid().ToString("N")
+
+    $gate = [Threading.EventWaitHandle]::new(
+        $false, [Threading.EventResetMode]::ManualReset, "$raceName-start")
+
+    $readyA = [Threading.EventWaitHandle]::new(
+        $false, [Threading.EventResetMode]::ManualReset, "$raceName-a")
+
+    $readyB = [Threading.EventWaitHandle]::new(
+        $false, [Threading.EventResetMode]::ManualReset, "$raceName-b")
+
+    try {
+        $writers = @(
+            @{ Url = $urlA; Name = "A"; Ready = "$raceName-a" }
+            @{ Url = $urlB; Name = "B"; Ready = "$raceName-b" }
+        )
+
+        foreach ($writer in $writers) {
+            $raceJobs += Start-Job `
+                -ArgumentList $writer.Url, $writer.Name, $id,
+                    $raceVersion, "$raceName-start", $writer.Ready `
+                -ScriptBlock {
+                    param($url, $name, $id, $version, $gateName, $readyName)
+
+                    $ErrorActionPreference = "Stop"
+
+                    $start = [Threading.EventWaitHandle]::OpenExisting($gateName)
+                    $ready = [Threading.EventWaitHandle]::OpenExisting($readyName)
+
+                    try {
+                        $title = "Race winner $name"
+
+                        $body = @{
+                            title = $title
+                            userId = "test-user"
+                            priority = "High"
+                            description = "Same-version race $name"
+                            isCompleted = $false
+                            version = $version
+                        } | ConvertTo-Json -Compress
+
+                        $null = $ready.Set()
+
+                        if (-not $start.WaitOne(60000)) {
+                            throw "Race start signal timed out."
+                        }
+
+                        try {
+                            $response = Invoke-WebRequest `
+                                -Uri "$url/api/todos/$id" `
+                                -Method Put `
+                                -UseBasicParsing `
+                                -ContentType "application/json" `
+                                -Body $body `
+                                -TimeoutSec 30
+
+                            [PSCustomObject]@{
+                                Writer = $name
+                                Status = [int]$response.StatusCode
+                                Title = $title
+                                Record = ($response.Content | ConvertFrom-Json)
+                            }
+                        }
+                        catch {
+                            if (-not $_.Exception.Response) {
+                                throw
+                            }
+
+                            [PSCustomObject]@{
+                                Writer = $name
+                                Status = [int]$_.Exception.Response.StatusCode
+                                Title = $title
+                                Record = $null
+                            }
+                        }
+                    }
+                    finally {
+                        $ready.Dispose()
+                        $start.Dispose()
+                    }
+                }
+        }
+
+        if (-not $readyA.WaitOne(30000) -or
+            -not $readyB.WaitOne(30000)) {
+            throw "Race writers were not ready."
+        }
+
+        $null = $gate.Set()
+        $null = Wait-Job -Job $raceJobs -Timeout 120
+
+        $raceResults = @()
+
+        foreach ($job in $raceJobs) {
+            if ($job.State -ne "Completed") {
+                throw "Race writer failed or timed out."
+            }
+
+            $raceResults += @(Receive-Job -Job $job -ErrorAction Stop)
+        }
+
+        $winners = @($raceResults | Where-Object { $_.Status -eq 200 })
+        $losers = @($raceResults | Where-Object { $_.Status -eq 409 })
+
+        if ($raceResults.Count -ne 2 -or
+            $winners.Count -ne 1 -or $losers.Count -ne 1) {
+            throw "Expected exactly one HTTP 200 and one HTTP 409."
+        }
+
+        $winner = $winners[0]
+        $expectedVersion = $raceVersion + 1
+
+        if ($winner.Record.id -ne $id -or
+            $winner.Record.version -ne $expectedVersion -or
+            $winner.Record.title -cne $winner.Title) {
+            throw "Winner response contains unexpected data."
+        }
+
+        foreach ($url in @($urlA, $urlB)) {
+            $stored = Invoke-RestMethod -Uri "$url/api/todos/$id"
+
+            if ($stored.id -ne $id -or
+                $stored.version -ne $expectedVersion -or
+                $stored.title -cne $winner.Title -or
+                $stored.userId -cne "test-user" -or
+                $stored.priority -cne "High" -or
+                $stored.description -cne "Same-version race $($winner.Writer)" -or
+                $stored.isCompleted -ne $false) {
+                throw "Persisted race result is inconsistent."
+            }
+        }
+
+        # Keep the expected record current for subsequent verification.
+        $updated = $winner.Record
+
+        Write-Host "[PASS] Same-version race: exactly one HTTP 200 and one HTTP 409"
+        Write-Host "[PASS] Both instances preserve the winning update"
+    }
+    finally {
+        $null = $gate.Set()
+
+        foreach ($job in $raceJobs) {
+            Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
+        }
+
+        $readyA.Dispose()
+        $readyB.Dispose()
+        $gate.Dispose()
+    }
+
     # Independent PowerShell jobs send writes to both processes.
     # This creates genuine concurrent cross-process activity.
     foreach ($url in @($urlA, $urlB)) {

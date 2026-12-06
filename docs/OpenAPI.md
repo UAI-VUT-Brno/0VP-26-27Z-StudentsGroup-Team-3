@@ -227,6 +227,17 @@ Updates via `PUT /api/todos/{id}` require optimistic concurrency control to prev
 
 The API provides standardized RFC 9457 `ProblemDetails` and `ValidationProblemDetails` responses:
 
+The canonical response media types are:
+
+| Response | Media type |
+|---|---|
+| HTTP 200 / 201 (ToDo API) | `application/json` |
+| HTTP 204 | No response body |
+| HTTP 400 / 404 / 409 / 415 | `application/problem+json` |
+| Health HTTP 200 / 503 | `text/plain` |
+
+The OpenAPI specification documents these canonical media types. Runtime content negotiation remains supported by ASP.NET Core; the metadata transformer does not restrict it. Regression tests verify the default REST response media types. The error-handling behavior includes:
+
 - **Invalid Requests:** Malformed JSON, missing required fields, or invalid parameter types return `400 Bad Request`.
 - **Unsupported Content-Type:** Non-JSON payloads for write requests return `415 Unsupported Media Type`.
 - **Unknown Routes and Nonexistent IDs:** Unknown paths under `/api` or validly formatted IDs that do not exist return `404 Not Found`.
@@ -245,16 +256,16 @@ whenever the documented API contract changes.
 Run the following command from the repository root:
 
 ```shell
-dotnet run --project src/UAI.ZeroVP.API --configuration Release
+dotnet run --project src/UAI.ZeroVP.API --configuration Release --no-launch-profile --urls http://localhost:5258 -- --Swagger:Enabled=true
 ```
 
-With the API running on port 5258, export the specification
+This explicitly enables Swagger, including outside `Development`. With the API running on port 5258, export the specification
 from another terminal.
 
 ### Windows (PowerShell)
 
 ```powershell
-Invoke-WebRequest -Uri http://localhost:5258/openapi/v1.json -OutFile docs/openapi.json
+Invoke-WebRequest -Uri http://localhost:5258/openapi/v1.json -UseBasicParsing -OutFile docs/openapi.json -ErrorAction Stop
 ```
 
 ### Linux / macOS
