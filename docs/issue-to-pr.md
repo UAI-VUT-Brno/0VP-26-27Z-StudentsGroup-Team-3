@@ -274,7 +274,7 @@ The benchmark (OVP-T3-22) was run before the C# reviewer and `SOUL.md` existed, 
 | B1 | #54, replica of OVP-T3-10 *Add user identification to tasks and "My Tasks" filtering* | `benchmark/base-t3-10` (code before PR #30) | PR #30: 18 files, 17 test methods |
 | B2 | #55 *Change todo priority with PATCH /api/todos/{id}/priority* (synthetic) | `benchmark/base-current` | None |
 
-For B1, we removed references to user identification and to MCP from the rules on the baseline branch, because they describe the solution or did not exist yet. Copilot runs used Copilot Chat in VS Code in *Interactive* mode with *Manual permissions* and always took place before the agent run on the same issue. All benchmark pull requests target their baseline branch and are labeled `benchmark` and `do not merge`.
+For B1, we removed references to user identification and to MCP from the rules on the baseline branch, because they describe the solution or did not exist yet. Copilot runs used Copilot Chat in VS Code in *Interactive* mode with *Manual permissions* and always took place before the agent run on the same issue. All benchmark pull requests target their baseline branch and are labeled `benchmark` and `do not merge`. The baseline branches were deleted after the benchmark; [`benchmark/README.md`](benchmark/README.md#baseline-branches) lists the commits to restore them.
 
 ### 6.2 Results
 
