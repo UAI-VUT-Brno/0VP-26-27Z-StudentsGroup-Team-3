@@ -69,6 +69,7 @@ For disposable demonstration environments only:
 ```powershell
 docker compose down -v
 docker compose up -d
+```
 
 ## Verifying shared storage
 

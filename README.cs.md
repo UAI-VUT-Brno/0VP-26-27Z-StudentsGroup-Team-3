@@ -120,18 +120,11 @@ Každý úkol musí mít neprázdné pole `userId` (1–100 znaků) v těle `POS
 
 Stávající JSON bez platného vlastníka zůstane zachován a jeho načtení selže; před spuštěním proveďte zálohovanou offline migraci s explicitními skutečnými vlastníky. REST a MCP nemají autentizaci; demo porty ponechte na loopbacku nebo důvěryhodné izolované síti. `/health` je kontrola dostupnosti procesu, nikoli připravenosti úložiště.
 
-Pokud používáte pouze demonstrační data vytvořená před zavedením
-povinného vlastníka, zastavte všechny instance API a odstraňte
-nakonfigurovaný soubor `data/todos.json`. Relativní cesta se vyhodnocuje
-vůči pracovnímu adresáři aplikace. Při dalším přístupu k úložišti se
-ukázková data znovu vytvoří, pokud je jejich generování povoleno.
+Pokud používáte pouze demonstrační data vytvořená před zavedením povinného vlastníka, zastavte všechny instance API a odstraňte nakonfigurovaný soubor `data/todos.json`. Relativní cesta se vyhodnocuje vůči pracovnímu adresáři aplikace. Při dalším přístupu k úložišti se ukázková data znovu vytvoří, pokud je jejich generování povoleno.
 
-Při demonstraci v Dockeru lze sdílený datový svazek odstranit příkazem
-`docker compose down -v`. Kontejnery následně spusťte pomocí
-`docker compose up -d`.
+Při demonstraci v Dockeru lze sdílený datový svazek odstranit příkazem `docker compose down -v`. Kontejnery následně spusťte pomocí `docker compose up -d`.
 
-Tento postup je určen pouze pro postradatelná demonstrační data.
-Skutečná data místo odstranění zálohujte a migrujte.
+Tento postup je určen pouze pro postradatelná demonstrační data. Skutečná data místo odstranění zálohujte a migrujte.
 
 ### Optimistic concurrency
 
