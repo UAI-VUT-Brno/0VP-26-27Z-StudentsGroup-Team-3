@@ -1,4 +1,5 @@
-﻿using UAI.ZeroVP.Data.Abstractions;
+﻿using System.Collections.Concurrent;
+using UAI.ZeroVP.Data.Abstractions;
 using UAI.ZeroVP.Data.Entities;
 
 namespace UAI.ZeroVP.Data.InMemory;
@@ -18,7 +19,7 @@ namespace UAI.ZeroVP.Data.InMemory;
 /// </summary>
 public sealed class InMemoryTodoRepository : ITodoRepository
 {
-    private readonly Dictionary<Guid, TodoItem> _items = new();
+    private readonly ConcurrentDictionary<Guid, TodoItem> _items = new();
     private readonly Lock _writeLock = new();
     private readonly TimeProvider _timeProvider;
 
@@ -39,22 +40,27 @@ public sealed class InMemoryTodoRepository : ITodoRepository
 
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<TodoItem>> GetAllAsync(
-        bool? isCompleted = null,
-        string? userId = null,
+    public async ValueTask<IEnumerable<TodoItem>?> GetAllAsync(
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return _items.Values.ToList();
+    }
+
+    public async Task<IEnumerable<TodoItem>> GetAsync(
+        bool isCompleted,
+        Guid userId,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (_writeLock)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            IReadOnlyList<TodoItem> result = _items.Values
-                .ApplyListQuery(isCompleted, userId)
-                .Select(item => item.Clone())
-                .ToList();
 
-            return Task.FromResult(result);
+            return _items.Values
+                    .ApplyListQuery(isCompleted, userId)
+                    .ToList();
         }
     }
 

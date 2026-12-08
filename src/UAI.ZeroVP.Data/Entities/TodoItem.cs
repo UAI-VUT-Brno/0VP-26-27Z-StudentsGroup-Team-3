@@ -19,7 +19,7 @@ public sealed class TodoItem
     public string? Description { get; set; }
 
     /// <summary>Required identifier of the user the todo item belongs to.</summary>
-    public string UserId { get; set; } = string.Empty;
+    public Guid UserId { get; set; } 
 
     /// <summary>Priority of the todo item.</summary>
     public TodoPriority Priority { get; set; } = TodoPriority.Normal;

@@ -20,9 +20,20 @@ internal static class TodoItemQueryExtensions
     {
         ArgumentNullException.ThrowIfNull(items);
 
+        // FIX ME
         return items
             .Where(item => isCompleted is null || item.IsCompleted == isCompleted)
-            .Where(item => userId is null || item.UserId == userId)
+            .Where(item => userId is null || item.UserId.ToString() == userId)
             .Order(TodoItemListOrderComparer.Instance);
+    }
+
+    public static IEnumerable<TodoItem> ApplyListQuery(
+        this IEnumerable<TodoItem> items,
+        bool isCompleted,
+        Guid userId)
+    {
+        return items
+            .Where(item => item.IsCompleted == isCompleted)
+            .Where(item => item.UserId == userId);
     }
 }
