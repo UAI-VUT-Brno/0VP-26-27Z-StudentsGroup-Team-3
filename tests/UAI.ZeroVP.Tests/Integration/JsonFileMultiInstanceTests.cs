@@ -253,7 +253,7 @@ public sealed class JsonFileMultiInstanceTests
         {
             Id = Guid.NewGuid(),
             Title = title,
-            UserId = "test-user",
+            UserId = TestUsers.Default,
             Description = null,
             Priority = TodoPriority.Normal,
             IsCompleted = false,

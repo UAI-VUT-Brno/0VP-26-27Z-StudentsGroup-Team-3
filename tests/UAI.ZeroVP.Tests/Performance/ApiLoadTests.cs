@@ -98,7 +98,7 @@ public class ApiLoadTests
                         new
                         {
                             title = $"Load test task {index}",
-                            userId = "test-user",
+                            userId = TestUsers.Default,
                             priority = "High"
                         }),
 
@@ -108,7 +108,7 @@ public class ApiLoadTests
                         new
                         {
                             title = $"Updated load test task {index}",
-                            userId = "test-user",
+                            userId = TestUsers.Default,
                             description = "Concurrent load testing",
                             priority = "Normal",
                             isCompleted = false,
@@ -280,7 +280,7 @@ public class ApiLoadTests
             new
             {
                 title = $"Load test setup {Guid.NewGuid():N}",
-                userId = "test-user",
+                userId = TestUsers.Default,
                 priority = "High"
             });
 

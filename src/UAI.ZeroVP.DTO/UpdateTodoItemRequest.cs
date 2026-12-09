@@ -20,10 +20,9 @@ public sealed record UpdateTodoItemRequest
     [StringLength(1000, ErrorMessage = "Description cannot exceed 1000 characters.")]
     public string? Description { get; init; }
 
-    /// <summary>Required user identifier, 1–100 characters.</summary>
-    [Required(AllowEmptyStrings = false, ErrorMessage = "User ID is required.")]
-    [StringLength(100, MinimumLength = 1, ErrorMessage = "User ID must be between 1 and 100 characters.")]
-    public string UserId { get; init; } = string.Empty;
+    /// <summary>Required non-empty user identifier (GUID).</summary>
+    [NonEmptyGuid(ErrorMessage = "User ID is required.")]
+    public Guid UserId { get; init; }
 
     /// <summary>Todo priority (Low, Normal or High). Defaults to Normal.</summary>
     [EnumDataType(typeof(TodoPriority), ErrorMessage = "Invalid priority value.")]

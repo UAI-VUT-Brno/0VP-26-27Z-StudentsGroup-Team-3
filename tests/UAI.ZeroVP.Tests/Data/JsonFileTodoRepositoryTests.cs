@@ -37,7 +37,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         {
             Id = Guid.NewGuid(),
             Title = "Persistent Task",
-            UserId = "test-user",
+            UserId = TestUsers.Default,
             Priority = TodoPriority.High,
             IsCompleted = false,
             CreatedAtUtc = DateTimeOffset.UtcNow,
@@ -84,7 +84,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
             {
                 Id = Guid.NewGuid(),
                 Title = $"Batch task {index}",
-                UserId = "test-user",
+                UserId = TestUsers.Default,
                 Priority = TodoPriority.Normal,
                 IsCompleted = false,
                 CreatedAtUtc = now,
@@ -125,7 +125,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         {
             Id = Guid.NewGuid(),
             Title = "Existing task",
-            UserId = "test-user",
+            UserId = TestUsers.Default,
             Priority = TodoPriority.High,
             IsCompleted = false,
             CreatedAtUtc = now,
@@ -138,7 +138,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         {
             Id = Guid.NewGuid(),
             Title = "Should not be persisted",
-            UserId = "test-user",
+            UserId = TestUsers.Default,
             Priority = TodoPriority.Normal,
             IsCompleted = false,
             CreatedAtUtc = now,
@@ -253,7 +253,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         {
             Id = Guid.NewGuid(),
             Title = "Karel task",
-            UserId = "karel",
+            UserId = TestUsers.Karel,
             Priority = TodoPriority.Normal,
             IsCompleted = false,
             CreatedAtUtc = DateTimeOffset.UtcNow,
@@ -264,12 +264,12 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
 
         // Act - a second instance reads the same file
         var repo2 = new JsonFileTodoRepository(options, TimeProvider.System, NullLogger<JsonFileTodoRepository>.Instance);
-        var filtered = await repo2.GetAllAsync(userId: "karel");
+        var filtered = await repo2.GetAsync(TestUsers.Karel);
 
         // Assert
         var loaded = Assert.Single(filtered);
         Assert.Equal(item.Id, loaded.Id);
-        Assert.Equal("karel", loaded.UserId);
+        Assert.Equal(TestUsers.Karel, loaded.UserId);
     }
 
     [Fact]
@@ -327,7 +327,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
     {
         Id = Guid.NewGuid(),
         Title = title,
-        UserId = "test-user",
+        UserId = TestUsers.Default,
         Priority = priority,
         CreatedAtUtc = createdAtUtc,
         UpdatedAtUtc = createdAtUtc
@@ -345,7 +345,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
           {
             "Id": "{{Guid.NewGuid()}}",
             {{fields}},
-            "UserId": "test-user",
+            "UserId": "11111111-1111-1111-1111-111111111111",
             "Priority": "Normal",
             "IsCompleted": false,
             "CreatedAtUtc": "2026-10-01T10:00:00+00:00",

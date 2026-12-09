@@ -15,7 +15,7 @@ public sealed class CorrectiveHardeningTests
 
     private static TodoItem NewItem() => new()
     {
-        Id = Guid.NewGuid(), Title = "Original", UserId = "test-user",
+        Id = Guid.NewGuid(), Title = "Original", UserId = TestUsers.Default,
         CreatedAtUtc = Created, UpdatedAtUtc = Created
     };
 
@@ -41,7 +41,7 @@ public sealed class CorrectiveHardeningTests
 
             var response = await controller.Update(original.Id, new UpdateTodoItemRequest
             {
-                Title = "Losing update", UserId = "test-user", IsCompleted = true, Version = requestedVersion
+                Title = "Losing update", UserId = TestUsers.Default, IsCompleted = true, Version = requestedVersion
             }, CancellationToken.None);
 
             Assert.Equal(409, Assert.IsType<ObjectResult>(response.Result).StatusCode);
@@ -71,7 +71,7 @@ public sealed class CorrectiveHardeningTests
             Action<TodoItem>[] invalid =
             [
                 t => t.Title = " ", t => t.Title = new string('x', 201),
-                t => t.UserId = null!, t => t.UserId = " ", t => t.UserId = new string('x', 101),
+                t => t.UserId = Guid.Empty,
                 t => t.Description = new string('x', 1001), t => t.Priority = (TodoPriority)99,
                 t => t.Version = 0, t => t.IsCompleted = true,
                 t => t.CompletedAtUtc = Created, t => t.UpdatedAtUtc = Created.AddSeconds(-1)
@@ -87,7 +87,7 @@ public sealed class CorrectiveHardeningTests
                 Assert.Equal(original.Version, (await repository.GetByIdAsync(original.Id))!.Version);
                 if (json) Assert.Equal(before, await File.ReadAllTextAsync(path));
             }
-            var emptyId = new TodoItem { Id = Guid.Empty, Title = "Invalid ID", UserId = "test-user",
+            var emptyId = new TodoItem { Id = Guid.Empty, Title = "Invalid ID", UserId = TestUsers.Default,
                 CreatedAtUtc = Created, UpdatedAtUtc = Created };
             await Assert.ThrowsAsync<InvalidDataException>(() => repository.AddAsync(emptyId));
         }
@@ -113,8 +113,10 @@ public sealed class CorrectiveHardeningTests
             Assert.True(await inner.UpdateAsync(winner, cancellationToken));
             return snapshot;
         }
-        public Task<IReadOnlyList<TodoItem>> GetAllAsync(bool? isCompleted = null, string? userId = null,
-            CancellationToken cancellationToken = default) => inner.GetAllAsync(isCompleted, userId, cancellationToken);
+        public Task<IList<TodoItem>> GetAllAsync(CancellationToken cancellationToken = default) => inner.GetAllAsync(cancellationToken);
+        public Task<IList<TodoItem>> GetAsync(bool isCompleted, CancellationToken cancellationToken = default) => inner.GetAsync(isCompleted, cancellationToken);
+        public Task<IList<TodoItem>> GetAsync(Guid userId, CancellationToken cancellationToken = default) => inner.GetAsync(userId, cancellationToken);
+        public Task<IList<TodoItem>> GetAsync(bool isCompleted, Guid userId, CancellationToken cancellationToken = default) => inner.GetAsync(isCompleted, userId, cancellationToken);
         public Task<TodoItem> AddAsync(TodoItem item, CancellationToken cancellationToken = default) => inner.AddAsync(item, cancellationToken);
         public Task<IReadOnlyList<TodoItem>> AddRangeAsync(IReadOnlyList<TodoItem> items, CancellationToken cancellationToken = default) => inner.AddRangeAsync(items, cancellationToken);
         public Task<bool> UpdateAsync(TodoItem item, CancellationToken cancellationToken = default) => inner.UpdateAsync(item, cancellationToken);

@@ -45,7 +45,7 @@ public class UserTodoApiTests
             });
     }
 
-    private static async Task<TodoItemDto> CreateTodoAsync(HttpClient client, string title, string userId)
+    private static async Task<TodoItemDto> CreateTodoAsync(HttpClient client, string title, Guid userId)
     {
         var response = await client.PostAsJsonAsync(
             "/api/todos",
@@ -70,14 +70,14 @@ public class UserTodoApiTests
     }
 
     [Fact]
-    public async Task Create_WithUserId_ReturnsNormalizedUserId()
+    public async Task Create_WithUserId_ReturnsUserId()
     {
         using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
-        var created = await CreateTodoAsync(client, "Karel task", "  karel  ");
+        var created = await CreateTodoAsync(client, "Karel task", TestUsers.Karel);
 
-        Assert.Equal("karel", created.UserId);
+        Assert.Equal(TestUsers.Karel, created.UserId);
     }
 
     [Fact]
@@ -86,15 +86,15 @@ public class UserTodoApiTests
         using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
-        await CreateTodoAsync(client, "Karel task 1", "karel");
-        await CreateTodoAsync(client, "Karel task 2", "karel");
-        await CreateTodoAsync(client, "Jana task", "jana");
-        await CreateTodoAsync(client, "Third user task", "third-user");
+        await CreateTodoAsync(client, "Karel task 1", TestUsers.Karel);
+        await CreateTodoAsync(client, "Karel task 2", TestUsers.Karel);
+        await CreateTodoAsync(client, "Jana task", TestUsers.Jana);
+        await CreateTodoAsync(client, "Third user task", Guid.NewGuid());
 
-        var items = await GetTodosAsync(client, "/api/todos?userId=karel");
+        var items = await GetTodosAsync(client, $"/api/todos?userId={TestUsers.Karel}");
 
         Assert.Equal(2, items.Count);
-        Assert.All(items, item => Assert.Equal("karel", item.UserId));
+        Assert.All(items, item => Assert.Equal(TestUsers.Karel, item.UserId));
     }
 
     [Fact]
@@ -103,15 +103,15 @@ public class UserTodoApiTests
         using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
-        await CreateTodoAsync(client, "Karel open", "karel");
-        var karelDone = await CreateTodoAsync(client, "Karel done", "karel");
-        await CreateTodoAsync(client, "Jana open", "jana");
+        await CreateTodoAsync(client, "Karel open", TestUsers.Karel);
+        var karelDone = await CreateTodoAsync(client, "Karel done", TestUsers.Karel);
+        await CreateTodoAsync(client, "Jana open", TestUsers.Jana);
 
         var completeResponse = await client.PostAsync($"/api/todos/{karelDone.Id}/complete", null);
         Assert.Equal(HttpStatusCode.OK, completeResponse.StatusCode);
 
-        var open = await GetTodosAsync(client, "/api/todos?userId=karel&isCompleted=false");
-        var done = await GetTodosAsync(client, "/api/todos?userId=karel&isCompleted=true");
+        var open = await GetTodosAsync(client, $"/api/todos?userId={TestUsers.Karel}&isCompleted=false");
+        var done = await GetTodosAsync(client, $"/api/todos?userId={TestUsers.Karel}&isCompleted=true");
 
         Assert.Equal("Karel open", Assert.Single(open).Title);
         Assert.Equal("Karel done", Assert.Single(done).Title);
@@ -126,9 +126,9 @@ public class UserTodoApiTests
         using var legacyResponse = await client.PostAsJsonAsync(
             "/api/todos", new { title = "Legacy client task", priority = "Normal" });
         Assert.Equal(HttpStatusCode.BadRequest, legacyResponse.StatusCode);
-        await CreateTodoAsync(client, "Jana task", "jana");
+        await CreateTodoAsync(client, "Jana task", TestUsers.Jana);
 
-        await CreateTodoAsync(client, "Karel task", "karel");
+        await CreateTodoAsync(client, "Karel task", TestUsers.Karel);
 
         var all = await GetTodosAsync(client, "/api/todos");
         var emptyFilter = await GetTodosAsync(client, "/api/todos?userId=");
@@ -143,11 +143,25 @@ public class UserTodoApiTests
         using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
-        await CreateTodoAsync(client, "Karel task", "karel");
+        await CreateTodoAsync(client, "Karel task", TestUsers.Karel);
 
-        var items = await GetTodosAsync(client, "/api/todos?userId=nobody");
+        var items = await GetTodosAsync(client, $"/api/todos?userId={Guid.NewGuid()}");
 
         Assert.Empty(items);
+    }
+
+    [Theory]
+    [InlineData("nobody")]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
+    public async Task GetAll_InvalidUserId_Returns400(string userId)
+    {
+        using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync($"/api/todos?userId={userId}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
     }
 
     [Fact]
@@ -168,7 +182,7 @@ public class UserTodoApiTests
     {
         using var factory = CreateFactory();
         using var client = factory.CreateClient();
-        var created = await CreateTodoAsync(client, "Original", "original-owner");
+        var created = await CreateTodoAsync(client, "Original", TestUsers.Default);
         using var create = await client.PostAsJsonAsync("/api/todos", new { title = "New" });
         using var repeat = await client.PostAsJsonAsync("/api/todos/repeat", new
         {
@@ -188,11 +202,13 @@ public class UserTodoApiTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
+    [InlineData("not-a-guid")]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
     public async Task Writes_WithInvalidOwner_Return400(string? owner)
     {
         using var factory = CreateFactory();
         using var client = factory.CreateClient();
-        var created = await CreateTodoAsync(client, "Original", "original-owner");
+        var created = await CreateTodoAsync(client, "Original", TestUsers.Default);
         using var create = await client.PostAsJsonAsync("/api/todos", new { title = "New", userId = owner });
         using var repeat = await client.PostAsJsonAsync("/api/todos/repeat", new
         {
@@ -215,7 +231,7 @@ public class UserTodoApiTests
         using var client = factory.CreateClient();
 
         var created = await CreateTodoAsync(
-            client, "Media type test", "test-user");
+            client, "Media type test", TestUsers.Default);
 
         var missingId = Guid.NewGuid();
 
@@ -238,7 +254,7 @@ public class UserTodoApiTests
             new
             {
                 title = "Conflicting update",
-                userId = "test-user",
+                userId = TestUsers.Default,
                 version = created.Version + 1
             });
 
@@ -282,7 +298,7 @@ public class UserTodoApiTests
         using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
-        var created = await CreateTodoAsync(client, "Shared task", "karel");
+        var created = await CreateTodoAsync(client, "Shared task", TestUsers.Karel);
 
         var updateResponse = await client.PutAsJsonAsync(
             $"/api/todos/{created.Id}",
@@ -291,13 +307,13 @@ public class UserTodoApiTests
                 title = "Shared task",
                 priority = "Normal",
                 isCompleted = false,
-                userId = "jana",
+                userId = TestUsers.Jana,
                 version = created.Version
             });
         Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
 
-        var karel = await GetTodosAsync(client, "/api/todos?userId=karel");
-        var jana = await GetTodosAsync(client, "/api/todos?userId=jana");
+        var karel = await GetTodosAsync(client, $"/api/todos?userId={TestUsers.Karel}");
+        var jana = await GetTodosAsync(client, $"/api/todos?userId={TestUsers.Jana}");
 
         Assert.Empty(karel);
         Assert.Equal(created.Id, Assert.Single(jana).Id);
@@ -315,13 +331,13 @@ public class UserTodoApiTests
             {
                 title = "Weekly report",
                 priority = "Normal",
-                userId = "karel",
+                userId = TestUsers.Karel,
                 firstDueAtUtc = "2026-11-02T09:00:00Z",
                 repeatCount = 2
             });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
-        var items = await GetTodosAsync(client, "/api/todos?userId=karel");
+        var items = await GetTodosAsync(client, $"/api/todos?userId={TestUsers.Karel}");
 
         Assert.Equal(3, items.Count);
     }

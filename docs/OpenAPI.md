@@ -88,7 +88,7 @@ The total number of created items is `repeatCount + 1`.
 ```json
 {
   "title": "Weekly team meeting",
-  "userId": "demo-user",
+  "userId": "3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45",
   "description": "Project status meeting",
   "priority": "High",
   "firstDueAtUtc": "2026-10-20T10:00:00Z",
@@ -102,7 +102,7 @@ The total number of created items is `repeatCount + 1`.
 |---|---|
 | `title` | Required, 1–200 characters |
 | `description` | Optional, maximum 1000 characters |
-| `userId` | Required, nonblank, 1–100 characters |
+| `userId` | Required, non-empty GUID |
 | `priority` | Valid TodoPriority value; defaults to Normal |
 | `firstDueAtUtc` | Required, valid UTC date and time (offset +00:00) |
 | `repeatCount` | Required integer between 1 and 52 |
@@ -125,7 +125,7 @@ Example response (IDs and creation timestamps are illustrative):
     "id": "c7c1d760-1234-4567-8901-111111111111",
     "title": "Weekly team meeting",
     "description": "Project status meeting",
-    "userId": "demo-user",
+    "userId": "3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45",
     "priority": "High",
     "isCompleted": false,
     "createdAtUtc": "2026-10-19T20:00:00+00:00",
@@ -137,7 +137,7 @@ Example response (IDs and creation timestamps are illustrative):
     "id": "c7c1d760-1234-4567-8901-222222222222",
     "title": "Weekly team meeting",
     "description": "Project status meeting",
-    "userId": "demo-user",
+    "userId": "3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45",
     "priority": "High",
     "isCompleted": false,
     "createdAtUtc": "2026-10-19T20:00:00+00:00",
@@ -169,7 +169,7 @@ Tasks created without a due date have `dueAtUtc: null`. The `dueAtUtc` field is 
 
 ## User Identification and "My Tasks" Filtering
 
-Every todo must have a nonblank string user identifier (`userId`).
+Every todo must have a non-empty GUID user identifier (`userId`).
 It is a simple label, not an authentication mechanism.
 
 ### Assigning a user
@@ -181,19 +181,18 @@ and `PUT /api/todos/{id}`:
 {
   "title": "Prepare presentation",
   "priority": "High",
-  "userId": "karel"
+  "userId": "3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45"
 }
 ```
 
 | Field | Validation |
 |---|---|
-| `userId` | Required, nonblank, 1–100 characters |
+| `userId` | Required, non-empty GUID |
 
-- Surrounding whitespace is trimmed (`" karel "` is stored as `"karel"`).
-- A missing, null, empty or whitespace-only owner is rejected with HTTP 400.
+- A missing, null, malformed or empty (`00000000-0000-0000-0000-000000000000`) owner is rejected with HTTP 400.
 - `PUT` replaces the editable fields, requires `userId` and preserves an existing recurrence due date.
 
-The `userId` field is included in every todo response as a non-null string.
+The `userId` field is included in every todo response as a non-null GUID string.
 
 ### Filtering
 
@@ -202,11 +201,11 @@ The `userId` field is included in every todo response as a non-null string.
 | Request | Result |
 |---|---|
 | `GET /api/todos` | All todos (all users) |
-| `GET /api/todos?userId=karel` | Only todos of user `karel` |
-| `GET /api/todos?userId=karel&isCompleted=false` | Open todos of user `karel` |
+| `GET /api/todos?userId=3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45` | Only todos of that user |
+| `GET /api/todos?userId=3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45&isCompleted=false` | Open todos of that user |
 
-- Matching is exact and case-sensitive (`karel` ≠ `Karel`).
-- An empty `userId` parameter is ignored (no filtering).
+- `userId` must be a GUID; a malformed or empty (`00000000-0000-0000-0000-000000000000`) value returns HTTP 400.
+- An empty `userId=` parameter is treated as omitted (no filtering).
 
 ### Backward Compatibility
 

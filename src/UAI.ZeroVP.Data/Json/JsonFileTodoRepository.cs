@@ -67,7 +67,6 @@ public sealed class JsonFileTodoRepository : ITodoRepository
 
         while (true)
         {
-            cancellationToken.ThrowIfCancellationRequested();
             try
             {
                 // Opening a file handle has no asynchronous FileStream equivalent.
@@ -151,7 +150,6 @@ public sealed class JsonFileTodoRepository : ITodoRepository
             // Mapping the already loaded JSON element is CPU work and performs
             // no synchronous file I/O.
             var items = ValidateSnapshot(document.RootElement);
-            cancellationToken.ThrowIfCancellationRequested();
             _initialized = true;
             return items;
         }
@@ -171,7 +169,6 @@ public sealed class JsonFileTodoRepository : ITodoRepository
             return null;
         }
 
-        cancellationToken.ThrowIfCancellationRequested();
         // Parsing is CPU work over the already loaded text. Keeping it separate
         // from entity deserialization distinguishes syntax errors from invalid data.
         return JsonDocument.Parse(json);
@@ -221,7 +218,6 @@ public sealed class JsonFileTodoRepository : ITodoRepository
                 await destination.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
             File.Move(tempPath, backupPath);
         }
         finally
@@ -240,12 +236,9 @@ public sealed class JsonFileTodoRepository : ITodoRepository
         {
             using var processLock = await AcquireCrossProcessLockAsync(cancellationToken)
                 .ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
             var items = await LoadSnapshotAsync(cancellationToken).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
 
             var (result, changed) = operation(items);
-            cancellationToken.ThrowIfCancellationRequested();
             if (changed)
             {
                 await PersistToFileAsync(items, cancellationToken).ConfigureAwait(false);
@@ -268,7 +261,6 @@ public sealed class JsonFileTodoRepository : ITodoRepository
         var tempFilePath = _filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            cancellationToken.ThrowIfCancellationRequested();
             await using (var stream = new FileStream(tempFilePath, FileMode.CreateNew,
                 FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous))
             {
@@ -300,13 +292,28 @@ public sealed class JsonFileTodoRepository : ITodoRepository
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<TodoItem>> GetAllAsync(
-        bool? isCompleted = null,
-        string? userId = null,
+    public Task<IList<TodoItem>> GetAllAsync(CancellationToken cancellationToken = default) =>
+        QueryAsync(_ => true, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IList<TodoItem>> GetAsync(bool isCompleted, CancellationToken cancellationToken = default) =>
+        QueryAsync(item => item.IsCompleted == isCompleted, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IList<TodoItem>> GetAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        QueryAsync(item => item.UserId == userId, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IList<TodoItem>> GetAsync(
+        bool isCompleted,
+        Guid userId,
         CancellationToken cancellationToken = default) =>
-        ExecuteAsync<IReadOnlyList<TodoItem>>(items =>
-            (items.Values.ApplyListQuery(isCompleted, userId).Select(item => item.Clone()).ToList(), false),
-            cancellationToken);
+        QueryAsync(item => item.IsCompleted == isCompleted && item.UserId == userId, cancellationToken);
+
+    /// <summary>Shared implementation of all list methods.</summary>
+    private Task<IList<TodoItem>> QueryAsync(
+        Func<TodoItem, bool> predicate, CancellationToken cancellationToken) =>
+        ExecuteAsync(items => (items.Values.ApplyListQuery(predicate), false), cancellationToken);
 
     /// <inheritdoc />
     public Task<TodoItem?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
@@ -317,7 +324,6 @@ public sealed class JsonFileTodoRepository : ITodoRepository
     public async Task<TodoItem> AddAsync(TodoItem item, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(item);
-        cancellationToken.ThrowIfCancellationRequested();
         var stored = item.Clone();
         TodoItemValidation.Validate(stored);
 
@@ -336,7 +342,6 @@ public sealed class JsonFileTodoRepository : ITodoRepository
         IReadOnlyList<TodoItem> items, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(items);
-        cancellationToken.ThrowIfCancellationRequested();
         var stored = items.Select(item =>
         {
             ArgumentNullException.ThrowIfNull(item);
@@ -369,7 +374,6 @@ public sealed class JsonFileTodoRepository : ITodoRepository
     public async Task<bool> UpdateAsync(TodoItem item, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(item);
-        cancellationToken.ThrowIfCancellationRequested();
         var replacement = item.Clone();
         TodoItemValidation.Validate(replacement);
 

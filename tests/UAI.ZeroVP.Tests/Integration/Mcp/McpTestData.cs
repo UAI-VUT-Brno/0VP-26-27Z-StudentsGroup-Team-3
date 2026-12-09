@@ -7,14 +7,16 @@ namespace UAI.ZeroVP.Tests.Integration.Mcp;
 
 /// <summary>
 /// 100 deterministic todos used by the MCP integration tests:
-/// 40 for user-a, 40 for user-b and 20 for user-c,
+/// 40 for UserA, 40 for UserB and 20 for UserC,
 /// each group split evenly into completed and incomplete items.
 /// </summary>
 public static class McpTestData
 {
-    public const string UserA = "user-a";
-    public const string UserB = "user-b";
-    public const string UnknownUser = "user-unknown";
+    // GUID text constants, so they can be used in attributes and tool arguments.
+    public const string UserA = "aaaaaaaa-0000-0000-0000-000000000000";
+    public const string UserB = "bbbbbbbb-0000-0000-0000-000000000000";
+    public const string UserC = "cccccccc-0000-0000-0000-000000000000";
+    public const string UnknownUser = "99999999-0000-0000-0000-000000000000";
 
     private static readonly DateTimeOffset BaseTime =
         new(2026, 1, 1, 8, 0, 0, TimeSpan.Zero);
@@ -56,7 +58,7 @@ public static class McpTestData
 
         AddGroup(items, 'a', UserA, completed: 20, incomplete: 20);
         AddGroup(items, 'b', UserB, completed: 20, incomplete: 20);
-        AddGroup(items, 'c', userId: "user-c", completed: 10, incomplete: 10);
+        AddGroup(items, 'c', UserC, completed: 10, incomplete: 10);
 
         return items;
     }
@@ -79,7 +81,7 @@ public static class McpTestData
                 Id = Guid.Parse($"{idPrefix}0000000-0000-0000-0000-{n:D12}"),
                 Title = $"{userId} {(isCompleted ? "completed" : "open")} {n:D2}",
                 Description = $"MCP test todo {idPrefix}{n:D2}",
-                UserId = userId,
+                UserId = Guid.Parse(userId),
                 Priority = (TodoPriority)(n % 3),
                 IsCompleted = isCompleted,
                 CreatedAtUtc = createdAt,

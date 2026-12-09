@@ -169,7 +169,7 @@ public sealed class TodoConcurrencyTests
             new
             {
                 title = "Concurrency test task",
-                userId = "test-user",
+                userId = TestUsers.Default,
                 priority = "Normal"
             });
 
@@ -195,7 +195,7 @@ public sealed class TodoConcurrencyTests
             new
             {
                 title,
-                userId = "test-user",
+                userId = TestUsers.Default,
                 description = "Optimistic concurrency test",
                 priority = "Normal",
                 isCompleted = false,

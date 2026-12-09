@@ -17,7 +17,7 @@ public sealed class InfoController : ControllerBase
     private readonly ITodoRepository _repository;
     private readonly IHostEnvironment _environment;
     private readonly TimeProvider _timeProvider;
-    private static readonly string InstanceId = Guid.NewGuid().ToString("N");
+    private static readonly Guid InstanceId = Guid.NewGuid();
 
     /// <summary>Initializes the controller with dependencies from DI container.</summary>
     public InfoController(ITodoRepository repository, IHostEnvironment environment, TimeProvider timeProvider)
@@ -51,6 +51,7 @@ public sealed class InfoController : ControllerBase
         // Process implements IDisposable. Without using, each request to /api/info
         // would hold a native process handle until the next garbage collection.
         using var process = Process.GetCurrentProcess();
+        var nowUtc = _timeProvider.GetUtcNow();
 
         return Ok(new InstanceInfoDto
         {
@@ -58,8 +59,8 @@ public sealed class InfoController : ControllerBase
             MachineName = Environment.MachineName,
             Environment = _environment.EnvironmentName,
             Version = version,
-            UtcNow = _timeProvider.GetUtcNow(),
-            Uptime = _timeProvider.GetUtcNow() - process.StartTime.ToUniversalTime(),
+            UtcNow = nowUtc,
+            Uptime = nowUtc - process.StartTime.ToUniversalTime(),
             TodoCount = await _repository.CountAsync(cancellationToken)
         });
     }

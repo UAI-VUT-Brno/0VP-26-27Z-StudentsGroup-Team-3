@@ -17,7 +17,7 @@ public sealed record TodoItemDto
     public string? Description { get; init; }
 
     /// <summary>Required identifier of the user the todo item belongs to.</summary>
-    public required string UserId { get; init; }
+    public required Guid UserId { get; init; }
 
     /// <summary>Priority of the todo item.</summary>
     public TodoPriority Priority { get; init; }

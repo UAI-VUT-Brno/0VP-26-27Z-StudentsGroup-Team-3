@@ -38,7 +38,7 @@
           "Todos"
         ],
         "summary": "Returns a list of todos, optionally filtered by completion status and user.",
-        "description": "Both filters are optional and can be combined.\r\nUser identifiers are matched exactly and are case-sensitive.\r\nAn empty or whitespace-only user identifier is ignored.",
+        "description": "Both filters are optional and can be combined.\r\nA malformed or empty (all zeros) user identifier is rejected.",
         "parameters": [
           {
             "name": "isCompleted",
@@ -51,9 +51,10 @@
           {
             "name": "userId",
             "in": "query",
-            "description": "Optional user identifier (\"My Tasks\"); omit for todos of all users.",
+            "description": "Optional user identifier (GUID, \"My Tasks\"); omit for todos of all users.",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -488,10 +489,9 @@
             "description": "Optional description, maximum 1000 characters."
           },
           "userId": {
-            "maxLength": 100,
-            "minLength": 1,
             "type": "string",
-            "description": "Required user identifier, 1–100 characters.\r\nApplied to every created occurrence. Not an authentication credential."
+            "description": "Required non-empty user identifier (GUID).\r\nApplied to every created occurrence. Not an authentication credential.",
+            "format": "uuid"
           },
           "priority": {
             "description": "Todo priority (Low, Normal or High). Defaults to Normal.",
@@ -539,10 +539,9 @@
             "description": "Optional description, maximum 1000 characters."
           },
           "userId": {
-            "maxLength": 100,
-            "minLength": 1,
             "type": "string",
-            "description": "Required user identifier, 1–100 characters. Not an authentication credential."
+            "description": "Required non-empty user identifier (GUID). Not an authentication credential.",
+            "format": "uuid"
           },
           "priority": {
             "description": "Todo priority (Low, Normal or High). Defaults to Normal.",
@@ -595,7 +594,8 @@
           },
           "instanceId": {
             "type": "string",
-            "description": "Unique identifier of the running API instance."
+            "description": "Unique identifier of the running API instance.",
+            "format": "uuid"
           }
         },
         "description": "Diagnostic information about the running API instance.\r\nIdentifies individual replicas and reports the current todo count\r\nfrom the configured repository."
@@ -664,7 +664,8 @@
           },
           "userId": {
             "type": "string",
-            "description": "Required identifier of the user the todo item belongs to."
+            "description": "Required identifier of the user the todo item belongs to.",
+            "format": "uuid"
           },
           "priority": {
             "description": "Priority of the todo item.",
@@ -739,10 +740,9 @@
             "description": "Optional description, maximum of 1000 characters."
           },
           "userId": {
-            "maxLength": 100,
-            "minLength": 1,
             "type": "string",
-            "description": "Required user identifier, 1–100 characters."
+            "description": "Required non-empty user identifier (GUID).",
+            "format": "uuid"
           },
           "priority": {
             "description": "Todo priority (Low, Normal or High). Defaults to Normal.",
