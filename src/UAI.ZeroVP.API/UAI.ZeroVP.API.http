@@ -19,13 +19,21 @@ Accept: application/json
 GET {{UAI.ZeroVP.API_HostAddress}}/api/todos?isCompleted=false
 Accept: application/json
 
+### Todos of one user ("My Tasks")
+GET {{UAI.ZeroVP.API_HostAddress}}/api/todos?userId=3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45
+Accept: application/json
+
+### Invalid user ID – returns 400 with ValidationProblemDetails
+GET {{UAI.ZeroVP.API_HostAddress}}/api/todos?userId=00000000-0000-0000-0000-000000000000
+Accept: application/json
+
 ### Create todo
 POST {{UAI.ZeroVP.API_HostAddress}}/api/todos
 Content-Type: application/json
 
 {
   "title": "Try docker build",
-  "userId": "demo-user",
+  "userId": "3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45",
   "description": "Build an image using multi-stage Dockerfile.",
   "priority": "High"
 }
@@ -36,7 +44,7 @@ Content-Type: application/json
 
 {
   "title": "",
-  "userId": "demo-user",
+  "userId": "3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45",
   "priority": "High"
 }
 

@@ -32,7 +32,7 @@ public static class TodoMapper
         Id = Guid.NewGuid(),
         Title = request.Title.Trim(),
         Description = NormalizeOptionalText(request.Description),
-        UserId = NormalizeRequiredUserId(request.UserId),
+        UserId = request.UserId,
         Priority = request.Priority,
         IsCompleted = false,
         CreatedAtUtc = nowUtc,
@@ -53,7 +53,7 @@ public static class TodoMapper
         Id = Guid.NewGuid(),
         Title = request.Title.Trim(),
         Description = NormalizeOptionalText(request.Description),
-        UserId = NormalizeRequiredUserId(request.UserId),
+        UserId = request.UserId,
         Priority = request.Priority,
         IsCompleted = false,
         CreatedAtUtc = nowUtc,
@@ -70,7 +70,7 @@ public static class TodoMapper
     {
         entity.Title = request.Title.Trim();
         entity.Description = NormalizeOptionalText(request.Description);
-        entity.UserId = NormalizeRequiredUserId(request.UserId);
+        entity.UserId = request.UserId;
         entity.Priority = request.Priority;
         entity.SetCompletionState(request.IsCompleted, nowUtc);
     }
@@ -90,17 +90,6 @@ public static class TodoMapper
         entity.IsCompleted = isCompleted;
         entity.UpdatedAtUtc = nowUtc;
     }
-
-    /// <summary>
-    /// Normalizes a user identifier: trims surrounding whitespace and converts
-    /// an empty or whitespace-only value to <c>null</c> (no user assigned).
-    /// </summary>
-    public static string? NormalizeUserId(string? userId) =>
-        NormalizeOptionalText(userId);
-
-    // Write requests require an owner; list filters deliberately remain optional.
-    private static string NormalizeRequiredUserId(string userId) =>
-        NormalizeUserId(userId) ?? throw new ArgumentException("User ID is required.", nameof(userId));
 
     /// <summary>
     /// Trims optional text and converts an empty or whitespace-only value to <c>null</c>.

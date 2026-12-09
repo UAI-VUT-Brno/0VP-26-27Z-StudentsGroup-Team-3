@@ -97,7 +97,7 @@ public sealed class McpProtocolTests(McpServerFixture server)
 
         var expected = McpTestData.Todos
             .Where(t => isCompleted is null || t.IsCompleted == isCompleted)
-            .Where(t => userId is null || t.UserId == userId)
+            .Where(t => userId is null || t.UserId == Guid.Parse(userId))
             .Select(McpTestData.ToExpectedDto)
             .OrderBy(t => t.Id)
             .ToList();
@@ -130,6 +130,8 @@ public sealed class McpProtocolTests(McpServerFixture server)
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
+    [InlineData("user-a")]
     public async Task ListTodos_EmptyUserId_IsRejected(string userId)
     {
         var message = await CallExpectingRejectionAsync(

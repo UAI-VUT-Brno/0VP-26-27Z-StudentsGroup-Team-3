@@ -7,7 +7,7 @@ namespace UAI.ZeroVP.Data.Entities;
 /// Unlike <see cref="TodoItemDto"/>, it also contains the internal <see cref="UpdatedAtUtc"/> field,
 /// which is never exposed through the API.
 /// </summary>
-public sealed class TodoItem
+public sealed class TodoItem : ICloneable
 {
     /// <summary>Unique identifier of the todo item.</summary>
     public required Guid Id { get; init; }
@@ -19,7 +19,7 @@ public sealed class TodoItem
     public string? Description { get; set; }
 
     /// <summary>Required identifier of the user the todo item belongs to.</summary>
-    public Guid UserId { get; set; } 
+    public Guid UserId { get; set; }
 
     /// <summary>Priority of the todo item.</summary>
     public TodoPriority Priority { get; set; } = TodoPriority.Normal;
@@ -61,4 +61,7 @@ public sealed class TodoItem
         UpdatedAtUtc = UpdatedAtUtc,
         Version = Version
     };
+
+    /// <inheritdoc />
+    object ICloneable.Clone() => Clone();
 }

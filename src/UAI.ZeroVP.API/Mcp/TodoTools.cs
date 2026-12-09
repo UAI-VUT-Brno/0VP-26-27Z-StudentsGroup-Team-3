@@ -30,21 +30,30 @@ public sealed class TodoTools
         [Description("Optional completion filter; omit to include both states.")]
         bool? isCompleted = null,
         [Description(
-            "Optional user ID; trimmed, exact and case-sensitive. " +
-            "Omit for all users. Empty or whitespace-only values are invalid.")]
+            "Optional user ID in GUID format. " +
+            "Omit for all users. Malformed or empty (all zeros) GUIDs are invalid.")]
         string? userId = null,
         CancellationToken cancellationToken = default)
     {
-        if (userId is not null && string.IsNullOrWhiteSpace(userId))
+        Guid? owner = null;
+        if (userId is not null)
         {
-            throw new McpException(
-                "INVALID_ARGUMENT: userId must not be empty or whitespace.");
+            if (!Guid.TryParse(userId, out var parsed) || parsed == Guid.Empty)
+            {
+                throw new McpException(
+                    "INVALID_ARGUMENT: userId must be a non-empty GUID.");
+            }
+
+            owner = parsed;
         }
 
-        var items = await repository.GetAllAsync(
-            isCompleted,
-            TodoMapper.NormalizeUserId(userId),
-            cancellationToken);
+        var items = await ((isCompleted, owner) switch
+        {
+            ({ } completed, { } user) => repository.GetAsync(completed, user, cancellationToken),
+            ({ } completed, null) => repository.GetAsync(completed, cancellationToken),
+            (null, { } user) => repository.GetAsync(user, cancellationToken),
+            _ => repository.GetAllAsync(cancellationToken)
+        });
 
         return new TodoListResult(
             items.Select(item => item.ToDto()).ToArray());

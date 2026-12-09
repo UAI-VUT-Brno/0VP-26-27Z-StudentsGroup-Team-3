@@ -72,7 +72,7 @@ public class HttpPerformanceTests
                 new
                 {
                     title = "Performance task",
-                    userId = "test-user",
+                    userId = TestUsers.Default,
                     priority = "High"
                 }),
             HttpStatusCode.Created);
@@ -117,7 +117,7 @@ public class HttpPerformanceTests
                 new
                 {
                     title = "Updated performance task",
-                    userId = "test-user",
+                    userId = TestUsers.Default,
                     description = "Performance measurement",
                     priority = "Normal",
                     isCompleted = false,
@@ -180,7 +180,7 @@ public class HttpPerformanceTests
             new
             {
                 title = "Performance setup task",
-                userId = "test-user",
+                userId = TestUsers.Default,
                 priority = "High"
             });
 

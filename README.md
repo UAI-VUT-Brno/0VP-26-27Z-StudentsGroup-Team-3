@@ -115,7 +115,7 @@ Failed requests return standard ASP.NET Core `ProblemDetails` responses.
 
 ### User identification
 
-Todos require a nonblank `userId` (1–100 characters) in the body of `POST /api/todos`, `POST /api/todos/repeat` and `PUT /api/todos/{id}`. It is a simple label, not authentication. `GET /api/todos?userId=karel` returns only that user's todos ("My Tasks"); matching is exact and case-sensitive and can be combined with `isCompleted`. See [the OpenAPI documentation](docs/OpenAPI.md) for details.
+Todos require a non-empty GUID `userId` in the body of `POST /api/todos`, `POST /api/todos/repeat` and `PUT /api/todos/{id}`. It is a simple label, not authentication. A missing, malformed or empty (`00000000-0000-0000-0000-000000000000`) value returns HTTP 400. `GET /api/todos?userId=3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45` returns only that user's todos ("My Tasks") and can be combined with `isCompleted`. See [the OpenAPI documentation](docs/OpenAPI.md) for details.
 
 
 Existing JSON without a valid owner is preserved and rejected; assign explicit real owners in a backed-up offline migration before starting. Never use sample owners for real data. REST and MCP are unauthenticated; keep demo ports on loopback or a trusted isolated network. `/health` is liveness, not storage readiness.
@@ -139,7 +139,7 @@ Every todo has a `version` value starting at `1`. Successful updates increment i
 ```json
 {
   "title": "Updated task",
-  "userId": "demo-user",
+  "userId": "3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45",
   "description": "Example update",
   "priority": "Normal",
   "isCompleted": false,
@@ -183,7 +183,7 @@ Create a task through A and retrieve it immediately through B:
 ```powershell
 $task = Invoke-RestMethod -Uri http://127.0.0.1:5258/api/todos `
     -Method Post -ContentType "application/json" `
-    -Body '{"title":"Shared storage test","userId":"demo-user","priority":"Normal"}'
+    -Body '{"title":"Shared storage test","userId":"3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45","priority":"Normal"}'
 Invoke-RestMethod "http://127.0.0.1:5259/api/todos/$($task.id)"
 ```
 

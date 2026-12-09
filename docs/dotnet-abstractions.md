@@ -63,7 +63,7 @@ The filters `isCompleted` and `userId` were also duplicated. The internal extens
 
 ### `System.Threading.Lock`
 
-Since .NET 9, `System.Threading.Lock` is the dedicated type for mutual exclusion. The C# `lock` statement recognizes it and uses its scope-based API instead of `Monitor` on an arbitrary object. It states the purpose of the field explicitly, cannot be confused with an object used for other purposes, and is the recommended choice for new code on .NET 9 and later. Both `InMemoryTodoRepository._writeLock` and `JsonFileTodoRepository.FileLock` now use it. The scope of each lock is unchanged.
+Since .NET 9, `System.Threading.Lock` is the dedicated type for mutual exclusion. The C# `lock` statement recognizes it and uses its scope-based API instead of `Monitor` on an arbitrary object. It states the purpose of the field explicitly, cannot be confused with an object used for other purposes, and is the recommended choice for new code on .NET 9 and later. `InMemoryTodoRepository` no longer needs a lock: it stores items in a `ConcurrentDictionary` and performs the version-checked update atomically with `TryUpdate`.
 
 ### `Dictionary` instead of `ConcurrentDictionary`
 

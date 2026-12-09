@@ -26,5 +26,5 @@ public sealed record InstanceInfoDto
     public required int TodoCount { get; init; }
 
     /// <summary>Unique identifier of the running API instance.</summary>
-    public string InstanceId { get; init; } = string.Empty;
+    public Guid InstanceId { get; init; }
 }

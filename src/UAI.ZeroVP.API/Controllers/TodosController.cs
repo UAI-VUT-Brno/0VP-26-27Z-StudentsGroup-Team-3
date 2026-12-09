@@ -38,14 +38,13 @@ public sealed class TodosController : ControllerBase
     /// </summary>
     /// <remarks>
     /// Both filters are optional and can be combined.
-    /// User identifiers are matched exactly and are case-sensitive.
-    /// An empty or whitespace-only user identifier is ignored.
+    /// A malformed or empty (all zeros) user identifier is rejected.
     /// </remarks>
     /// <param name="isCompleted">
     /// Optional completion status filter; omit for all items.
     /// </param>
     /// <param name="userId">
-    /// Optional user identifier ("My Tasks"); omit for todos of all users.
+    /// Optional user identifier (GUID, "My Tasks"); omit for todos of all users.
     /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <response code="200">
@@ -61,13 +60,22 @@ public sealed class TodosController : ControllerBase
         StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<IReadOnlyList<TodoItemDto>>> GetAll(
         [FromQuery] bool? isCompleted,
-        [FromQuery] string? userId,
+        [FromQuery] Guid? userId,
         CancellationToken cancellationToken)
     {
-        var items = await _repository.GetAllAsync(
-            isCompleted,
-            TodoMapper.NormalizeUserId(userId),
-            cancellationToken);
+        if (userId == Guid.Empty)
+        {
+            ModelState.AddModelError(nameof(userId), "User ID must not be empty.");
+            return ValidationProblem(ModelState);
+        }
+
+        var items = await ((isCompleted, userId) switch
+        {
+            ({ } completed, { } owner) => _repository.GetAsync(completed, owner, cancellationToken),
+            ({ } completed, null) => _repository.GetAsync(completed, cancellationToken),
+            (null, { } owner) => _repository.GetAsync(owner, cancellationToken),
+            _ => _repository.GetAllAsync(cancellationToken)
+        });
 
         return Ok(items.Select(item => item.ToDto()).ToList());
     }

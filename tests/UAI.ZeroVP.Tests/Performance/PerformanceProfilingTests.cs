@@ -35,7 +35,7 @@ public class PerformanceProfilingTests
         var createRequest = new CreateTodoItemRequest
         {
             Title = "Profiling task",
-            UserId = "test-user",
+            UserId = TestUsers.Default,
             Priority = TodoPriority.High
         };
         var createResult = await _todosController.Create(createRequest, ct);

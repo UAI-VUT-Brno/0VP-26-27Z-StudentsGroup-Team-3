@@ -8,6 +8,9 @@ namespace UAI.ZeroVP.Data.Entities;
 /// </summary>
 internal static class TodoSampleData
 {
+    /// <summary>Fixed owner of all sample todo items.</summary>
+    public static readonly Guid SampleUserId = new("5a3c1e0b-7d2f-4b8a-9c61-2e4f8d7a1b30");
+
     /// <summary>Creates the sample todo items relative to the supplied time.</summary>
     /// <param name="nowUtc">Current time; creation times of the samples are derived from it.</param>
     /// <returns>New todo items with unique identifiers.</returns>
@@ -28,7 +31,7 @@ internal static class TodoSampleData
     {
         Id = Guid.NewGuid(),
         Title = title,
-        UserId = "sample-user",
+        UserId = SampleUserId,
         Description = description,
         Priority = priority,
         IsCompleted = isCompleted,

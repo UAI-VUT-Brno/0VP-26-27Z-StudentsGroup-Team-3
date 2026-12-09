@@ -116,7 +116,7 @@ Chybové odpovědi používají standardní ASP.NET Core `ProblemDetails`.
 
 ### Identifikace uživatele
 
-Každý úkol musí mít neprázdné pole `userId` (1–100 znaků) v těle `POST /api/todos`, `POST /api/todos/repeat` a `PUT /api/todos/{id}`. Jde o jednoduchý štítek, ne o autentizaci. `GET /api/todos?userId=karel` vrátí jen úkoly daného uživatele („Moje úkoly“); porovnání je přesné, rozlišuje velikost písmen a lze ho kombinovat s `isCompleted`. Podrobnosti popisuje [dokumentace OpenAPI](docs/OpenAPI.md) (v angličtině).
+Každý úkol musí mít neprázdné pole `userId` ve formátu GUID v těle `POST /api/todos`, `POST /api/todos/repeat` a `PUT /api/todos/{id}`. Jde o jednoduchý štítek, ne o autentizaci. Chybějící, chybně zapsaná nebo prázdná (`00000000-0000-0000-0000-000000000000`) hodnota vrátí HTTP 400. `GET /api/todos?userId=3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45` vrátí jen úkoly daného uživatele („Moje úkoly“) a lze ho kombinovat s `isCompleted`. Podrobnosti popisuje [dokumentace OpenAPI](docs/OpenAPI.md) (v angličtině).
 
 Stávající JSON bez platného vlastníka zůstane zachován a jeho načtení selže; před spuštěním proveďte zálohovanou offline migraci s explicitními skutečnými vlastníky. REST a MCP nemají autentizaci; demo porty ponechte na loopbacku nebo důvěryhodné izolované síti. `/health` je kontrola dostupnosti procesu, nikoli připravenosti úložiště.
 
@@ -133,7 +133,7 @@ Každý úkol obsahuje hodnotu `version`, která začíná na `1`. Úspěšné a
 ```json
 {
   "title": "Updated task",
-  "userId": "demo-user",
+  "userId": "3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45",
   "description": "Example update",
   "priority": "Normal",
   "isCompleted": false,
@@ -177,7 +177,7 @@ Vytvoř úkol přes instanci A a ihned ho načti přes B:
 ```powershell
 $task = Invoke-RestMethod -Uri http://127.0.0.1:5258/api/todos `
     -Method Post -ContentType "application/json" `
-    -Body '{"title":"Shared storage test","userId":"demo-user","priority":"Normal"}'
+    -Body '{"title":"Shared storage test","userId":"3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45","priority":"Normal"}'
 Invoke-RestMethod "http://127.0.0.1:5259/api/todos/$($task.id)"
 ```
 
