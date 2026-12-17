@@ -1,6 +1,7 @@
 ﻿
 using System.ComponentModel.DataAnnotations;
-using UAI.ZeroVP.DTO;
+using UAI.ZeroVP.DTO.Enums;
+using UAI.ZeroVP.DTO.Requests;
 
 namespace UAI.ZeroVP.Tests.DTO;
 
@@ -95,7 +96,7 @@ public class CreateRecurringTodoRequestTests
     private static CreateRecurringTodoRequest ValidRequest() => new()
     {
         Title = "Weekly meeting",
-        UserId = "test-user",
+        UserId = TestUsers.Default,
         Description = "Team sync",
         Priority = TodoPriority.Normal,
         FirstDueAtUtc = new DateTimeOffset(

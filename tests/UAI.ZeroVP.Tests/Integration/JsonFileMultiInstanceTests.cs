@@ -3,7 +3,7 @@ using System.Text.Json;
 using UAI.ZeroVP.Data.Abstractions;
 using UAI.ZeroVP.Data.Entities;
 using UAI.ZeroVP.Data.Json;
-using UAI.ZeroVP.DTO;
+using UAI.ZeroVP.DTO.Enums;
 using Xunit;
 
 namespace UAI.ZeroVP.Tests.Integration;
@@ -253,7 +253,7 @@ public sealed class JsonFileMultiInstanceTests
         {
             Id = Guid.NewGuid(),
             Title = title,
-            UserId = "test-user",
+            UserId = TestUsers.Default,
             Description = null,
             Priority = TodoPriority.Normal,
             IsCompleted = false,

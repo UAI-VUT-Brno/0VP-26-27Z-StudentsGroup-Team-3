@@ -2,10 +2,10 @@
 using System.Text.Json.Serialization;
 using Microsoft.OpenApi;
 using ModelContextProtocol.AspNetCore;
+using UAI.ZeroVP.API.Hosting;
 using UAI.ZeroVP.API.Mcp;
 using UAI.ZeroVP.Data.DependencyInjection;
-using UAI.ZeroVP.Data.InMemory;
-using UAI.ZeroVP.DTO;
+using UAI.ZeroVP.DTO.Requests;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -66,6 +66,11 @@ builder.Services.AddProblemDetails();
 // Time abstraction registered as a singleton service across DI.
 builder.Services.AddSingleton(TimeProvider.System);
 
+// Version and start time are captured once; the instance is resolved before app.Run().
+var apiVersion = builder.Configuration["Api:Version"] ?? "v1";
+builder.Services.AddSingleton(sp => new ApplicationRuntimeInfo(
+    sp.GetRequiredService<TimeProvider>().GetUtcNow(), apiVersion));
+
 // In-memory storage for load tests; persistent JSON storage otherwise.
 if (isLoadTest)
 {
@@ -81,6 +86,9 @@ else
             .GetSection(
                 UAI.ZeroVP.Data.Json.JsonFileTodoOptions.SectionName)
             .Bind(options));
+
+    // Fail fast: load and validate the storage before serving requests.
+    builder.Services.AddHostedService<JsonStorageStartupCheck>();
 }
 
 // Application availability endpoint.
@@ -180,7 +188,7 @@ builder.Services.AddOpenApi(options =>
         document.Info = new OpenApiInfo
         {
             Title = "UAI.ZeroVP – ToDo API",
-            Version = "v1",
+            Version = apiVersion,
             Description = "Sample ToDo API for Docker learning purposes. " +
                           "Supports persistent JSON storage, shared access " +
                           "across multiple API instances, and optimistic concurrency."
@@ -259,6 +267,9 @@ if (mcpEnabled)
 }
 
 var app = builder.Build();
+
+// Capture the start time now, not on the first /api/info request.
+app.Services.GetRequiredService<ApplicationRuntimeInfo>();
 
 app.UseSerilogRequestLogging();
 

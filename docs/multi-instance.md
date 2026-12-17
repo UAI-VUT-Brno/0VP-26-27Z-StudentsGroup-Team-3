@@ -135,12 +135,9 @@ an update after a conflict.
 
 ### Corrupted JSON
 
-Syntactically malformed JSON detected on first access is copied to a
-backup before a clean store is atomically installed. The original is
-retained until replacement succeeds. Invalid domain/schema data, including
-missing owners, is rejected without modifying the original. Malformed
-JSON after initialization raises an error rather than silently overwriting
-the invalid file. Atomic replacement is not a guarantee of durability
+Malformed JSON and invalid domain/schema data, including missing owners,
+are rejected without modifying, replacing or backing up the original.
+The API loads the store once at startup and stops when it is invalid. Atomic replacement is not a guarantee of durability
 after power loss.
 
 ## Automated Tests

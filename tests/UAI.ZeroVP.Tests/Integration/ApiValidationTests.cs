@@ -93,7 +93,7 @@ public sealed class ApiValidationTests : IDisposable
             request.Content = JsonContent("""
                 {
                   "title": "Attempted change",
-                  "userId": "test-user",
+                  "userId": "11111111-1111-1111-1111-111111111111",
                   "priority": "Normal",
                   "isCompleted": false,
                   "version": 1
@@ -144,7 +144,7 @@ public sealed class ApiValidationTests : IDisposable
         using var content = JsonContent("""
             {
               "title": "Todo with extra property",
-              "userId": "test-user",
+              "userId": "11111111-1111-1111-1111-111111111111",
               "priority": "Normal",
               "unknownProperty": "must-not-be-persisted"
             }
@@ -180,7 +180,7 @@ public sealed class ApiValidationTests : IDisposable
             new
             {
                 title = "Updated todo",
-                userId = "test-user",
+                userId = TestUsers.Default,
                 priority = "Normal",
                 isCompleted = false,
                 version,
@@ -256,7 +256,7 @@ public sealed class ApiValidationTests : IDisposable
             request.Content = JsonContent("""
                 {
                   "title": "Missing todo",
-                  "userId": "test-user",
+                  "userId": "11111111-1111-1111-1111-111111111111",
                   "priority": "Normal",
                   "isCompleted": false,
                   "version": 1
@@ -304,7 +304,7 @@ public sealed class ApiValidationTests : IDisposable
                 new
                 {
                     title = "Updated by another client",
-                    userId = "test-user",
+                    userId = TestUsers.Default,
                     priority = "High",
                     isCompleted = false,
                     version = initialVersion
@@ -331,11 +331,11 @@ public sealed class ApiValidationTests : IDisposable
                 break;
 
             case "missing-title":
-                content = JsonContent("""{"priority":"Normal","userId":"test-user"}""");
+                content = JsonContent("""{"priority":"Normal","userId": "11111111-1111-1111-1111-111111111111"}""");
                 break;
 
             case "empty-title":
-                content = JsonContent("""{"title":"","priority":"Normal","userId":"test-user"}""");
+                content = JsonContent("""{"title":"","priority":"Normal","userId": "11111111-1111-1111-1111-111111111111"}""");
                 break;
 
             case "invalid-field-type":
@@ -344,7 +344,7 @@ public sealed class ApiValidationTests : IDisposable
                 content = JsonContent("""
                     {
                       "title": "Attempted invalid change",
-                      "userId": "test-user",
+                      "userId": "11111111-1111-1111-1111-111111111111",
                       "priority": "Normal",
                       "isCompleted": false,
                       "version": "not-a-number"
@@ -371,7 +371,7 @@ public sealed class ApiValidationTests : IDisposable
                 content = System.Net.Http.Json.JsonContent.Create(new
                 {
                     title = "Attempted stale overwrite",
-                    userId = "test-user",
+                    userId = TestUsers.Default,
                     priority = "Normal",
                     isCompleted = false,
                     version = initialVersion
@@ -410,7 +410,7 @@ public sealed class ApiValidationTests : IDisposable
                 title,
                 description = "Validation test",
                 priority = "Normal",
-                userId = "validation-user"
+                userId = TestUsers.Default
             });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);

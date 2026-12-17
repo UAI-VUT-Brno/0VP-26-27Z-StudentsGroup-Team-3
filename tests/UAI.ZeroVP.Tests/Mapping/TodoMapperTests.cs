@@ -1,5 +1,6 @@
 ﻿using UAI.ZeroVP.API.Mapping;
-using UAI.ZeroVP.DTO;
+using UAI.ZeroVP.DTO.Enums;
+using UAI.ZeroVP.DTO.Requests;
 
 namespace UAI.ZeroVP.Tests.Mapping;
 
@@ -14,7 +15,7 @@ public class TodoMapperTests
         var request = new CreateTodoItemRequest
         {
             Title = "  Test task  ",
-            UserId = "test-user",
+            UserId = TestUsers.Default,
             Description = "  Test description  ",
             Priority = TodoPriority.High
         };
@@ -42,7 +43,7 @@ public class TodoMapperTests
         var request = new CreateTodoItemRequest
         {
             Title = "Test task",
-            UserId = "test-user",
+            UserId = TestUsers.Default,
             Description = "   ",
             Priority = TodoPriority.Normal
         };
@@ -64,7 +65,7 @@ public class TodoMapperTests
         {
             Id = Guid.NewGuid(),
             Title = "Test task",
-            UserId = "test-user",
+            UserId = TestUsers.Default,
             Priority = TodoPriority.Normal,
             IsCompleted = false,
             CreatedAtUtc = now.AddHours(-1),
@@ -91,7 +92,7 @@ public class TodoMapperTests
         {
             Id = Guid.NewGuid(),
             Title = "Completed task",
-            UserId = "test-user",
+            UserId = TestUsers.Default,
             Priority = TodoPriority.Normal,
             IsCompleted = true,
             CreatedAtUtc = now.AddHours(-2),
@@ -119,7 +120,7 @@ public class TodoMapperTests
         {
             Id = Guid.NewGuid(),
             Title = "Old title",
-            UserId = "test-user",
+            UserId = TestUsers.Default,
             Description = "Old description",
             Priority = TodoPriority.Low,
             IsCompleted = false,
@@ -131,7 +132,7 @@ public class TodoMapperTests
         var request = new UpdateTodoItemRequest
         {
             Title = "  New title  ",
-            UserId = "test-user",
+            UserId = TestUsers.Default,
             Description = "  New description  ",
             Priority = TodoPriority.High,
             IsCompleted = true
@@ -148,29 +149,18 @@ public class TodoMapperTests
         Assert.Equal(updateTime, entity.CompletedAtUtc);
         Assert.Equal(updateTime, entity.UpdatedAtUtc);
     }
-    [Theory]
-    [InlineData(null, null)]
-    [InlineData("", null)]
-    [InlineData("   ", null)]
-    [InlineData("karel", "karel")]
-    [InlineData("  karel  ", "karel")]
-    public void NormalizeUserId_TrimsAndConvertsEmptyToNull(string? input, string? expected)
-    {
-        Assert.Equal(expected, TodoMapper.NormalizeUserId(input));
-    }
-
     [Fact]
-    public void ToEntity_MapsNormalizedUserId()
+    public void ToEntity_MapsUserId()
     {
         var request = new CreateTodoItemRequest
         {
             Title = "Task",
-            UserId = "  karel  "
+            UserId = TestUsers.Karel
         };
 
         var entity = request.ToEntity(DateTimeOffset.UtcNow);
 
-        Assert.Equal("karel", entity.UserId);
+        Assert.Equal(TestUsers.Karel, entity.UserId);
     }
 
     [Fact]
@@ -184,7 +174,7 @@ public class TodoMapperTests
         {
             Title = "  Weekly report  ",
             Description = "   ",
-            UserId = "  karel  ",
+            UserId = TestUsers.Karel,
             Priority = TodoPriority.High,
             FirstDueAtUtc = now,
             RepeatCount = 1
@@ -197,7 +187,7 @@ public class TodoMapperTests
         Assert.NotEqual(Guid.Empty, entity.Id);
         Assert.Equal("Weekly report", entity.Title);
         Assert.Null(entity.Description);
-        Assert.Equal("karel", entity.UserId);
+        Assert.Equal(TestUsers.Karel, entity.UserId);
         Assert.Equal(TodoPriority.High, entity.Priority);
         Assert.False(entity.IsCompleted);
         Assert.Null(entity.CompletedAtUtc);
@@ -218,7 +208,7 @@ public class TodoMapperTests
         {
             Id = Guid.NewGuid(),
             Title = "Done task",
-            UserId = "test-user",
+            UserId = TestUsers.Default,
             Priority = TodoPriority.Normal,
             IsCompleted = true,
             CreatedAtUtc = completedAtUtc.AddHours(-1),

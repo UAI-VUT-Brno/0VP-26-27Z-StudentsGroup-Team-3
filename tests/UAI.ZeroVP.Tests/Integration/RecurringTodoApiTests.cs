@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using UAI.ZeroVP.Data.Abstractions;
 using UAI.ZeroVP.Data.InMemory;
-using UAI.ZeroVP.DTO;
+using UAI.ZeroVP.DTO.Responses;
 
 namespace UAI.ZeroVP.Tests.Integration;
 
@@ -57,7 +57,7 @@ public class RecurringTodoApiTests
         var request = new
         {
             title = "Weekly meeting",
-            userId = "test-user",
+            userId = TestUsers.Default,
             description = "Team sync",
             priority = "High",
             firstDueAtUtc = "2026-10-20T10:00:00Z",
@@ -103,7 +103,7 @@ public class RecurringTodoApiTests
             new
             {
                 title = "Invalid weekly task",
-                userId = "test-user",
+                userId = TestUsers.Default,
                 priority = "Normal",
                 firstDueAtUtc = "2026-10-20T10:00:00Z",
                 repeatCount = count
@@ -127,7 +127,7 @@ public class RecurringTodoApiTests
             new
             {
                 title = "Invalid weekly task",
-                userId = "test-user",
+                userId = TestUsers.Default,
                 priority = "Normal",
                 firstDueAtUtc,
                 repeatCount = 3
@@ -147,7 +147,7 @@ public class RecurringTodoApiTests
             new
             {
                 title = "",
-                userId = "test-user",
+                userId = TestUsers.Default,
                 priority = "Normal",
                 firstDueAtUtc = "2026-10-20T10:00:00Z",
                 repeatCount = 3

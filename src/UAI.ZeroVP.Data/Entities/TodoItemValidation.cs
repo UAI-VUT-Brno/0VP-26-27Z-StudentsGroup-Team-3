@@ -11,8 +11,8 @@ internal static class TodoItemValidation
             throw new InvalidDataException("Todo ID must not be empty.");
         if (string.IsNullOrWhiteSpace(item.Title) || item.Title.Length > 200)
             throw new InvalidDataException($"Todo {item.Id}: title must contain 1–200 characters.");
-        if (string.IsNullOrWhiteSpace(item.UserId) || item.UserId.Length > 100)
-            throw new InvalidDataException($"Todo {item.Id}: a valid UserId (1–100 characters) is required. Preserve the store and assign an explicit owner before retrying.");
+        if (item.UserId == Guid.Empty)
+            throw new InvalidDataException($"Todo {item.Id}: a non-empty UserId is required. Preserve the store and assign an explicit owner before retrying.");
         if (item.Description?.Length > 1000)
             throw new InvalidDataException($"Todo {item.Id}: description exceeds 1000 characters.");
         if (!Enum.IsDefined(item.Priority))

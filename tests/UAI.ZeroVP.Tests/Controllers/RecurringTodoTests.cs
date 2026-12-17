@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using UAI.ZeroVP.API.Controllers;
 using UAI.ZeroVP.Data.InMemory;
-using UAI.ZeroVP.DTO;
+using UAI.ZeroVP.DTO.Enums;
+using UAI.ZeroVP.DTO.Requests;
+using UAI.ZeroVP.DTO.Responses;
 
 namespace UAI.ZeroVP.Tests.Controllers;
 
@@ -34,7 +36,7 @@ public class RecurringTodoTests
         var request = new CreateRecurringTodoRequest
         {
             Title = "  Weekly meeting  ",
-            UserId = "test-user",
+            UserId = TestUsers.Default,
             Description = "  Team sync  ",
             Priority = TodoPriority.High,
             FirstDueAtUtc = firstDueAtUtc,

@@ -1,5 +1,5 @@
 ﻿using UAI.ZeroVP.Data.Entities;
-using UAI.ZeroVP.DTO;
+using UAI.ZeroVP.DTO.Enums;
 
 namespace UAI.ZeroVP.Tests.Data;
 
@@ -12,7 +12,7 @@ public class TodoItemListOrderComparerTests
     {
         Id = Guid.NewGuid(),
         Title = "Ordering test",
-        UserId = "test-user",
+        UserId = TestUsers.Default,
         Priority = priority,
         CreatedAtUtc = createdAtUtc,
         UpdatedAtUtc = createdAtUtc

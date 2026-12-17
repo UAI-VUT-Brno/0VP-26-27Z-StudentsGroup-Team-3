@@ -9,7 +9,7 @@ A sample REST API for managing ToDo items, developed as a .NET 10 teaching proje
 ```text
 UAI.ZeroVP.sln                  Solution file
 src/
-├── UAI.ZeroVP.DTO/             API contracts and validation
+├── UAI.ZeroVP.DTO/             API contracts: Requests/, Responses/, Enums/, Validation/
 ├── UAI.ZeroVP.Data/            Entities and repository implementations
 └── UAI.ZeroVP.API/             ASP.NET Core API, controllers, mapping and MCP
 tests/                          xUnit tests
@@ -85,7 +85,7 @@ $env:TodoStorage__SeedSampleData = "false"
 
 All API processes that share a store must use the **same absolute file path**. A relative path depends on the process working directory and should not be relied on for multi-instance operation.
 
-The JSON repository uses a cross-process lock file, reloads the current content before operations, and writes updates through a temporary file followed by file replacement. Invalid JSON detected during startup is backed up; corruption encountered during normal operation does not silently overwrite the file.
+The JSON repository uses a cross-process lock file, reloads the current content before operations, and writes updates through a temporary file followed by file replacement. The store is loaded and validated once at application startup by the hosted service `JsonStorageStartupCheck`: a non-writable data directory or an invalid `todos.json` stops the application with a critical log message instead of failing on the first request. An invalid file is never overwritten, replaced or backed up automatically.
 
 For Docker deployment, keeping data after container replacement requires a correctly configured volume or bind mount. Multiple containers must have suitable access to the same storage and locking semantics.
 
@@ -104,7 +104,7 @@ The `LoadTest` environment uses `InMemoryTodoRepository` for performance-oriente
 | `PUT` | `/api/todos/{id}` | Fully update a todo, including its expected version |
 | `POST` | `/api/todos/{id}/complete` | Mark a todo as completed |
 | `DELETE` | `/api/todos/{id}` | Delete a todo (`204 No Content`) |
-| `GET` | `/api/info` | Instance details, including unique `instanceId` |
+| `GET` | `/api/info` | Instance details: unique `instanceId`, API version (`Api:Version`, default `v1`) and uptime since application start |
 | `GET` | `/health` | Health-check endpoint |
 | `GET` | `/swagger` | Interactive Swagger UI, when enabled |
 | `GET` | `/openapi/v1.json` | Machine-readable OpenAPI description, when enabled |
@@ -115,7 +115,7 @@ Failed requests return standard ASP.NET Core `ProblemDetails` responses.
 
 ### User identification
 
-Todos require a nonblank `userId` (1–100 characters) in the body of `POST /api/todos`, `POST /api/todos/repeat` and `PUT /api/todos/{id}`. It is a simple label, not authentication. `GET /api/todos?userId=karel` returns only that user's todos ("My Tasks"); matching is exact and case-sensitive and can be combined with `isCompleted`. See [the OpenAPI documentation](docs/OpenAPI.md) for details.
+Todos require a non-empty GUID `userId` in the body of `POST /api/todos`, `POST /api/todos/repeat` and `PUT /api/todos/{id}`. It is a simple label, not authentication. A missing, malformed or empty (`00000000-0000-0000-0000-000000000000`) value returns HTTP 400. `GET /api/todos?userId=3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45` returns only that user's todos ("My Tasks") and can be combined with `isCompleted`. See [the OpenAPI documentation](docs/OpenAPI.md) for details.
 
 
 Existing JSON without a valid owner is preserved and rejected; assign explicit real owners in a backed-up offline migration before starting. Never use sample owners for real data. REST and MCP are unauthenticated; keep demo ports on loopback or a trusted isolated network. `/health` is liveness, not storage readiness.
@@ -139,7 +139,7 @@ Every todo has a `version` value starting at `1`. Successful updates increment i
 ```json
 {
   "title": "Updated task",
-  "userId": "demo-user",
+  "userId": "3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45",
   "description": "Example update",
   "priority": "Normal",
   "isCompleted": false,
@@ -183,7 +183,7 @@ Create a task through A and retrieve it immediately through B:
 ```powershell
 $task = Invoke-RestMethod -Uri http://127.0.0.1:5258/api/todos `
     -Method Post -ContentType "application/json" `
-    -Body '{"title":"Shared storage test","userId":"demo-user","priority":"Normal"}'
+    -Body '{"title":"Shared storage test","userId":"3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45","priority":"Normal"}'
 Invoke-RestMethod "http://127.0.0.1:5259/api/todos/$($task.id)"
 ```
 

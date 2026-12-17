@@ -316,12 +316,11 @@ the risk of leaving a partially written JSON document.
 The locks coordinate participating repository operations and prevent
 concurrent read-modify-write operations from overwriting each other.
 
-Syntactically malformed JSON on first access is copied to a backup
-before an atomic replacement is attempted. The original remains in place
-until replacement succeeds. Invalid domain/schema data (including legacy
-records with missing or invalid owners) is rejected without replacing the
-original. Malformed JSON encountered after initialization raises an error
-rather than being silently overwritten. `/health` is liveness only, not a
+Malformed JSON and invalid domain/schema data (including legacy records
+with missing or invalid owners) are rejected without replacing the
+original. The hosted service `JsonStorageStartupCheck` loads the store once
+at startup, so an invalid file or a non-writable data directory stops the
+application before it serves requests. `/health` is liveness only, not a
 storage readiness check.
 
 These mechanisms are intended for shared storage on the same host

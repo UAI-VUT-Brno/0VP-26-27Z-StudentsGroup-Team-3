@@ -1,4 +1,6 @@
-﻿namespace UAI.ZeroVP.DTO;
+﻿using UAI.ZeroVP.DTO.Enums;
+
+namespace UAI.ZeroVP.DTO.Responses;
 
 /// <summary>
 /// Todo item as returned by the API to the client.
@@ -17,7 +19,7 @@ public sealed record TodoItemDto
     public string? Description { get; init; }
 
     /// <summary>Required identifier of the user the todo item belongs to.</summary>
-    public required string UserId { get; init; }
+    public required Guid UserId { get; init; }
 
     /// <summary>Priority of the todo item.</summary>
     public TodoPriority Priority { get; init; }

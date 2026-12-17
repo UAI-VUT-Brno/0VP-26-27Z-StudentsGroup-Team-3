@@ -30,7 +30,11 @@ The image:
   `mcr.microsoft.com/dotnet/aspnet:10.0` for runtime,
 - runs as the non-root `app` user,
 - listens on port `8080` (HTTP only),
-- stores todos in `/data/todos.json` (`TodoStorage__FilePath`).
+- stores todos in `/data/todos.json` (`TodoStorage__FilePath`),
+- installs `curl` and defines a `HEALTHCHECK` that calls `/health` every
+  30 seconds; `docker ps` shows the container as `healthy` or `unhealthy`,
+- stops at startup when `/data` is not writable or `todos.json` is invalid.
+  The file is not overwritten; inspect the reason with `docker logs <container>`.
 
 ## Run multiple instances
 

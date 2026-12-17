@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using UAI.ZeroVP.API.Controllers;
 using UAI.ZeroVP.Data.InMemory;
-using UAI.ZeroVP.DTO;
+using UAI.ZeroVP.DTO.Enums;
+using UAI.ZeroVP.DTO.Requests;
+using UAI.ZeroVP.DTO.Responses;
 using Xunit;
 
 namespace UAI.ZeroVP.Tests;
@@ -35,7 +37,7 @@ public class PerformanceProfilingTests
         var createRequest = new CreateTodoItemRequest
         {
             Title = "Profiling task",
-            UserId = "test-user",
+            UserId = TestUsers.Default,
             Priority = TodoPriority.High
         };
         var createResult = await _todosController.Create(createRequest, ct);
