@@ -39,41 +39,41 @@ public sealed class InMemoryTodoRepository : ITodoRepository
     }
 
     /// <inheritdoc />
-    public Task<IList<TodoItem>> GetAllAsync(CancellationToken cancellationToken = default) =>
+    public ValueTask<IList<TodoItem>> GetAllAsync(CancellationToken cancellationToken = default) =>
         QueryAsync(_ => true, cancellationToken);
 
     /// <inheritdoc />
-    public Task<IList<TodoItem>> GetAsync(bool isCompleted, CancellationToken cancellationToken = default) =>
+    public ValueTask<IList<TodoItem>> GetAsync(bool isCompleted, CancellationToken cancellationToken = default) =>
         QueryAsync(item => item.IsCompleted == isCompleted, cancellationToken);
 
     /// <inheritdoc />
-    public Task<IList<TodoItem>> GetAsync(Guid userId, CancellationToken cancellationToken = default) =>
+    public ValueTask<IList<TodoItem>> GetAsync(Guid userId, CancellationToken cancellationToken = default) =>
         QueryAsync(item => item.UserId == userId, cancellationToken);
 
     /// <inheritdoc />
-    public Task<IList<TodoItem>> GetAsync(
+    public ValueTask<IList<TodoItem>> GetAsync(
         bool isCompleted,
         Guid userId,
         CancellationToken cancellationToken = default) =>
         QueryAsync(item => item.IsCompleted == isCompleted && item.UserId == userId, cancellationToken);
 
     /// <inheritdoc />
-    public Task<TodoItem?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    public ValueTask<TodoItem?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
         {
-            return Task.FromCanceled<TodoItem?>(cancellationToken);
+            return ValueTask.FromCanceled<TodoItem?>(cancellationToken);
         }
 
-        return Task.FromResult(_items.TryGetValue(id, out var item) ? item.Clone() : null);
+        return ValueTask.FromResult(_items.TryGetValue(id, out var item) ? item.Clone() : null);
     }
 
     /// <inheritdoc />
-    public Task<TodoItem> AddAsync(TodoItem item, CancellationToken cancellationToken = default)
+    public ValueTask<TodoItem> AddAsync(TodoItem item, CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
         {
-            return Task.FromCanceled<TodoItem>(cancellationToken);
+            return ValueTask.FromCanceled<TodoItem>(cancellationToken);
         }
 
         var stored = CreateValidSnapshot(item);
@@ -83,17 +83,17 @@ public sealed class InMemoryTodoRepository : ITodoRepository
             throw DuplicateId(stored.Id);
         }
 
-        return Task.FromResult(stored.Clone());
+        return ValueTask.FromResult(stored.Clone());
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<TodoItem>> AddRangeAsync(
+    public ValueTask<IReadOnlyList<TodoItem>> AddRangeAsync(
         IReadOnlyList<TodoItem> items,
         CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
         {
-            return Task.FromCanceled<IReadOnlyList<TodoItem>>(cancellationToken);
+            return ValueTask.FromCanceled<IReadOnlyList<TodoItem>>(cancellationToken);
         }
 
         ArgumentNullException.ThrowIfNull(items);
@@ -115,15 +115,15 @@ public sealed class InMemoryTodoRepository : ITodoRepository
         }
 
         IReadOnlyList<TodoItem> result = stored.Select(item => item.Clone()).ToList();
-        return Task.FromResult(result);
+        return ValueTask.FromResult(result);
     }
 
     /// <inheritdoc />
-    public Task<bool> UpdateAsync(TodoItem item, CancellationToken cancellationToken = default)
+    public ValueTask<bool> UpdateAsync(TodoItem item, CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
         {
-            return Task.FromCanceled<bool>(cancellationToken);
+            return ValueTask.FromCanceled<bool>(cancellationToken);
         }
 
         var replacement = CreateValidSnapshot(item);
@@ -131,7 +131,7 @@ public sealed class InMemoryTodoRepository : ITodoRepository
 
         if (!_items.TryGetValue(replacement.Id, out var current))
         {
-            return Task.FromResult(false);
+            return ValueTask.FromResult(false);
         }
 
         if (current.Version != expectedVersion)
@@ -147,45 +147,45 @@ public sealed class InMemoryTodoRepository : ITodoRepository
         {
             return _items.TryGetValue(replacement.Id, out var latest)
                 ? throw new TodoConcurrencyException(replacement.Id, expectedVersion, latest.Version)
-                : Task.FromResult(false);
+                : ValueTask.FromResult(false);
         }
 
         item.Version = replacement.Version;
-        return Task.FromResult(true);
+        return ValueTask.FromResult(true);
     }
 
     /// <inheritdoc />
-    public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    public ValueTask<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
         {
-            return Task.FromCanceled<bool>(cancellationToken);
+            return ValueTask.FromCanceled<bool>(cancellationToken);
         }
 
-        return Task.FromResult(_items.TryRemove(id, out _));
+        return ValueTask.FromResult(_items.TryRemove(id, out _));
     }
 
     /// <inheritdoc />
-    public Task<int> CountAsync(CancellationToken cancellationToken = default)
+    public ValueTask<int> CountAsync(CancellationToken cancellationToken = default)
     {
         if (cancellationToken.IsCancellationRequested)
         {
-            return Task.FromCanceled<int>(cancellationToken);
+            return ValueTask.FromCanceled<int>(cancellationToken);
         }
 
-        return Task.FromResult(_items.Count);
+        return ValueTask.FromResult(_items.Count);
     }
 
     /// <summary>Shared implementation of all list methods.</summary>
-    private Task<IList<TodoItem>> QueryAsync(Func<TodoItem, bool> predicate, CancellationToken cancellationToken)
+    private ValueTask<IList<TodoItem>> QueryAsync(Func<TodoItem, bool> predicate, CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested)
         {
-            return Task.FromCanceled<IList<TodoItem>>(cancellationToken);
+            return ValueTask.FromCanceled<IList<TodoItem>>(cancellationToken);
         }
 
         // ConcurrentDictionary.Values returns a point-in-time snapshot.
-        return Task.FromResult(_items.Values.ApplyListQuery(predicate));
+        return ValueTask.FromResult(_items.Values.ApplyListQuery(predicate));
     }
 
     /// <summary>Copies and validates an item, so callers cannot mutate stored state.</summary>

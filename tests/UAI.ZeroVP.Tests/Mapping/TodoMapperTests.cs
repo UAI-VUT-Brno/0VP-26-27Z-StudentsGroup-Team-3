@@ -1,5 +1,6 @@
 ﻿using UAI.ZeroVP.API.Mapping;
-using UAI.ZeroVP.DTO;
+using UAI.ZeroVP.DTO.Enums;
+using UAI.ZeroVP.DTO.Requests;
 
 namespace UAI.ZeroVP.Tests.Mapping;
 

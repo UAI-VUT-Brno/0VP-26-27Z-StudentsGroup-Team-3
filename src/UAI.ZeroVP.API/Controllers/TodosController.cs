@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using UAI.ZeroVP.API.Mapping;
 using UAI.ZeroVP.Data.Abstractions;
 using UAI.ZeroVP.Data.Entities;
-using UAI.ZeroVP.DTO;
+using UAI.ZeroVP.DTO.Requests;
+using UAI.ZeroVP.DTO.Responses;
+using UAI.ZeroVP.DTO.Validation;
 
 namespace UAI.ZeroVP.API.Controllers;
 
@@ -60,15 +62,9 @@ public sealed class TodosController : ControllerBase
         StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<IReadOnlyList<TodoItemDto>>> GetAll(
         [FromQuery] bool? isCompleted,
-        [FromQuery] Guid? userId,
+        [FromQuery, OptionalNonEmptyGuid(ErrorMessage = "User ID must not be empty.")] Guid? userId,
         CancellationToken cancellationToken)
     {
-        if (userId == Guid.Empty)
-        {
-            ModelState.AddModelError(nameof(userId), "User ID must not be empty.");
-            return ValidationProblem(ModelState);
-        }
-
         var items = await ((isCompleted, userId) switch
         {
             ({ } completed, { } owner) => _repository.GetAsync(completed, owner, cancellationToken),
@@ -380,9 +376,11 @@ public sealed class TodosController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
-        if (!await _repository.DeleteAsync(
+        var deleted = await _repository.DeleteAsync(
             id,
-            cancellationToken))
+            cancellationToken);
+
+        if (!deleted)
         {
             return NotFoundTodo(id);
         }

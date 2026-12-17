@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 using System.Text.Json;
 using UAI.ZeroVP.Data.Entities;
 using UAI.ZeroVP.Data.Json;
-using UAI.ZeroVP.DTO;
+using UAI.ZeroVP.DTO.Enums;
 
 namespace UAI.ZeroVP.Tests.Data;
 
@@ -158,89 +158,23 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task CorruptedJsonFile_LogsErrorAndStartsCleanWithoutThrowing()
+    public async Task CorruptedJsonFile_OnFirstAccess_IsRejectedWithoutModification()
     {
         const string corruptedContent = "{ corrupted invalid json content [[[";
 
         await File.WriteAllTextAsync(_tempFilePath, corruptedContent);
 
-        var options = new JsonFileTodoOptions
+        var repository = new JsonFileTodoRepository(new JsonFileTodoOptions
         {
             FilePath = _tempFilePath,
-            SeedSampleData = false
-        };
+            SeedSampleData = true
+        });
 
-        var logger = new RecordingLogger();
+        // Fail fast: the file is neither replaced nor backed up.
+        await Assert.ThrowsAsync<InvalidDataException>(async () => await repository.CountAsync());
 
-        var repository = new JsonFileTodoRepository(
-            options,
-            TimeProvider.System,
-            logger);
-
-        // The repository must recover with an empty valid state.
-        Assert.Equal(0, await repository.CountAsync());
-        Assert.Empty(await repository.GetAllAsync());
-
-        // The corrupted file must be preserved as a backup.
-        var backups = Directory.GetFiles(
-            _tempDirectory,
-            "todos.json.corrupt-*.bak");
-
-        var backupPath = Assert.Single(backups);
-
-        Assert.Equal(
-            corruptedContent,
-            await File.ReadAllTextAsync(backupPath));
-
-        // The replacement storage must contain valid JSON.
-        using var document = JsonDocument.Parse(
-            await File.ReadAllTextAsync(_tempFilePath));
-
-        Assert.Equal(
-            JsonValueKind.Array,
-            document.RootElement.ValueKind);
-
-        Assert.Equal(0, document.RootElement.GetArrayLength());
-
-        // A real error log must be emitted.
-        Assert.Contains(
-            logger.Entries,
-            entry =>
-                entry.Level == LogLevel.Error &&
-                entry.Exception is JsonException &&
-                entry.Message.Contains(
-                    "Corrupted JSON storage copied",
-                    StringComparison.Ordinal));
-    }
-
-    private sealed class RecordingLogger : ILogger<JsonFileTodoRepository>
-    {
-        public List<(LogLevel Level, string Message, Exception? Exception)>
-            Entries { get; } = new();
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull
-        {
-            return null;
-        }
-
-        public bool IsEnabled(LogLevel logLevel)
-        {
-            return true;
-        }
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            Entries.Add((
-                logLevel,
-                formatter(state, exception),
-                exception));
-        }
+        Assert.Equal(corruptedContent, await File.ReadAllTextAsync(_tempFilePath));
+        Assert.Empty(Directory.GetFiles(_tempDirectory, "*.bak"));
     }
 
     [Fact]
@@ -294,7 +228,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
 
         var options = new JsonFileTodoOptions { FilePath = _tempFilePath, SeedSampleData = false };
         var repository = new JsonFileTodoRepository(options);
-        var error = await Assert.ThrowsAsync<InvalidDataException>(() => repository.CountAsync());
+        var error = await Assert.ThrowsAsync<InvalidDataException>(async () => await repository.CountAsync());
         Assert.Contains("UserId", error.Message, StringComparison.Ordinal);
         Assert.Equal(legacyJson, await File.ReadAllTextAsync(_tempFilePath));
         Assert.Empty(Directory.GetFiles(_tempDirectory, "*.bak"));
@@ -358,7 +292,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         var options = new JsonFileTodoOptions { FilePath = _tempFilePath, SeedSampleData = false };
 
         var repository = new JsonFileTodoRepository(options);
-        await Assert.ThrowsAsync<InvalidDataException>(() => repository.CountAsync());
+        await Assert.ThrowsAsync<InvalidDataException>(async () => await repository.CountAsync());
         Assert.Equal(invalidJson, await File.ReadAllTextAsync(_tempFilePath));
         Assert.Empty(Directory.GetFiles(_tempDirectory, "*.bak"));
     }
@@ -429,7 +363,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
                 CreateOrderedItem("Cancelled", TodoPriority.Normal, DateTimeOffset.UtcNow), cancellation.Token);
             Assert.False(pending.IsCompleted);
             cancellation.Cancel();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await pending);
         }
 
         Assert.Equal(original, await File.ReadAllTextAsync(_tempFilePath));
@@ -449,7 +383,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.CountAsync(cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await repository.CountAsync(cancellation.Token));
         Assert.False(File.Exists(_tempFilePath));
         Assert.False(File.Exists(_tempFilePath + ".lock"));
         Assert.Equal(4, await repository.CountAsync());
@@ -478,7 +412,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         Directory.CreateDirectory(lockPath);
 
         var error = await Record.ExceptionAsync(
-            () => repository.CountAsync());
+            async () => await repository.CountAsync());
 
         Assert.True(
             error is IOException or UnauthorizedAccessException,
@@ -491,50 +425,6 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         Directory.Delete(lockPath);
 
         Assert.Equal(1, await repository.CountAsync());
-    }
-
-    [Fact]
-    public async Task CancelledRecovery_PreservesOriginalFile()
-    {
-        const string corruptedJson = "{ invalid json";
-        await File.WriteAllTextAsync(_tempFilePath, corruptedJson);
-
-        using var cancellation = new CancellationTokenSource();
-
-        var repository = new JsonFileTodoRepository(
-            new JsonFileTodoOptions
-            {
-                FilePath = _tempFilePath,
-                SeedSampleData = true
-            },
-            new CancellingTimeProvider(cancellation));
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => repository.CountAsync(cancellation.Token));
-
-        Assert.Equal(
-            corruptedJson,
-            await File.ReadAllTextAsync(_tempFilePath));
-
-        var backup = Assert.Single(
-            Directory.GetFiles(_tempDirectory, "*.bak"));
-
-        Assert.Equal(
-            corruptedJson,
-            await File.ReadAllTextAsync(backup));
-
-        Assert.Empty(
-            Directory.GetFiles(_tempDirectory, "*.tmp"));
-    }
-
-    private sealed class CancellingTimeProvider(
-        CancellationTokenSource cancellation) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow()
-        {
-            cancellation.Cancel();
-            return DateTimeOffset.UtcNow;
-        }
     }
 
     [Fact]
@@ -569,7 +459,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
             FileShare.Read))
         {
             var error = await Record.ExceptionAsync(
-                () => repository.UpdateAsync(replacement));
+                async () => await repository.UpdateAsync(replacement));
 
             Assert.True(
                 error is IOException or UnauthorizedAccessException,
@@ -612,7 +502,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
         await File.WriteAllTextAsync(_tempFilePath, corruptedJson);
 
         var error = await Assert.ThrowsAsync<InvalidDataException>(
-            () => repository.CountAsync());
+            async () => await repository.CountAsync());
 
         Assert.IsAssignableFrom<JsonException>(error.InnerException);
         Assert.Contains("Original preserved", error.Message, StringComparison.Ordinal);
@@ -642,7 +532,7 @@ public sealed class JsonFileTodoRepositoryTests : IDisposable
             FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
         {
             var error = await Assert.ThrowsAsync<TimeoutException>(
-                () => repository.CountAsync());
+                async () => await repository.CountAsync());
             Assert.IsAssignableFrom<IOException>(error.InnerException);
         }
 

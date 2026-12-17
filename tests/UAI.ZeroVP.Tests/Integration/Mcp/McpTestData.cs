@@ -1,7 +1,8 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 using UAI.ZeroVP.Data.Entities;
-using UAI.ZeroVP.DTO;
+using UAI.ZeroVP.DTO.Enums;
+using UAI.ZeroVP.DTO.Responses;
 
 namespace UAI.ZeroVP.Tests.Integration.Mcp;
 

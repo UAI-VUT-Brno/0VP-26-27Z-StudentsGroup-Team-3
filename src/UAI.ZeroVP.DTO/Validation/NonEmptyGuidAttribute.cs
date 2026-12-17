@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
-namespace UAI.ZeroVP.DTO;
+namespace UAI.ZeroVP.DTO.Validation;
 
 /// <summary>
 /// Requires a <see cref="Guid"/> value other than <see cref="Guid.Empty"/>.

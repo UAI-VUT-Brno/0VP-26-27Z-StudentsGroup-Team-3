@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using UAI.ZeroVP.API.Controllers;
 using UAI.ZeroVP.Data.InMemory;
-using UAI.ZeroVP.DTO;
+using UAI.ZeroVP.DTO.Enums;
+using UAI.ZeroVP.DTO.Requests;
+using UAI.ZeroVP.DTO.Responses;
 
 namespace UAI.ZeroVP.Tests.Controllers;
 

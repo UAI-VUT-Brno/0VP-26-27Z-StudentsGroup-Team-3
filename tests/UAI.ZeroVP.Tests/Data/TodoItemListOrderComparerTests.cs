@@ -1,5 +1,5 @@
 ﻿using UAI.ZeroVP.Data.Entities;
-using UAI.ZeroVP.DTO;
+using UAI.ZeroVP.DTO.Enums;
 
 namespace UAI.ZeroVP.Tests.Data;
 

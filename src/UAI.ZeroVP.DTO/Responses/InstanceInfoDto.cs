@@ -1,4 +1,4 @@
-﻿namespace UAI.ZeroVP.DTO;
+﻿namespace UAI.ZeroVP.DTO.Responses;
 
 /// <summary>
 /// Diagnostic information about the running API instance.
@@ -13,13 +13,13 @@ public sealed record InstanceInfoDto
     /// <summary>ASP.NET Core environment name (Development / Production / ...).</summary>
     public required string Environment { get; init; }
 
-    /// <summary>Assembly version of the API.</summary>
+    /// <summary>API version from the configuration key <c>Api:Version</c> (default <c>v1</c>).</summary>
     public required string Version { get; init; }
 
     /// <summary>Current instance timestamp in UTC.</summary>
     public required DateTimeOffset UtcNow { get; init; }
 
-    /// <summary>Process uptime. Resets when the API process restarts.</summary>
+    /// <summary>Time since the application started. Resets when the application restarts.</summary>
     public required TimeSpan Uptime { get; init; }
 
     /// <summary>Number of todo items in the configured repository.</summary>

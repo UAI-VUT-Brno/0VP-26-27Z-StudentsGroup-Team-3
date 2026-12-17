@@ -1,6 +1,8 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using UAI.ZeroVP.DTO.Enums;
+using UAI.ZeroVP.DTO.Validation;
 
-namespace UAI.ZeroVP.DTO;
+namespace UAI.ZeroVP.DTO.Requests;
 
 /// <summary>
 /// Input for a full update of a todo item (HTTP PUT /api/todos/{id}).

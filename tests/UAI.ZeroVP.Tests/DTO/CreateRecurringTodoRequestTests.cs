@@ -1,6 +1,7 @@
 ﻿
 using System.ComponentModel.DataAnnotations;
-using UAI.ZeroVP.DTO;
+using UAI.ZeroVP.DTO.Enums;
+using UAI.ZeroVP.DTO.Requests;
 
 namespace UAI.ZeroVP.Tests.DTO;
 

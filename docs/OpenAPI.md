@@ -13,6 +13,8 @@ validation constraints, and supported response status codes.
 - **OpenAPI 3.1 specification (JSON):** `http://localhost:5258/openapi/v1.json`
 - **Committed specification:** [openapi.json](openapi.json)
 
+The document `info.version` and the `version` field of `GET /api/info` use the same value: configuration key `Api:Version`, default `v1`.
+
 Swagger and the runtime OpenAPI document are enabled by default
 in the Development environment and can be explicitly enabled
 using the `Swagger:Enabled` configuration setting.
@@ -204,7 +206,7 @@ The `userId` field is included in every todo response as a non-null GUID string.
 | `GET /api/todos?userId=3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45` | Only todos of that user |
 | `GET /api/todos?userId=3f2a8c1e-5b7d-4e9a-8c2f-1d6b9e0a7c45&isCompleted=false` | Open todos of that user |
 
-- `userId` must be a GUID; a malformed or empty (`00000000-0000-0000-0000-000000000000`) value returns HTTP 400.
+- `userId` must be a GUID; a malformed or empty (`00000000-0000-0000-0000-000000000000`) value returns HTTP 400. The empty GUID is rejected by the `[OptionalNonEmptyGuid]` attribute on the parameter, so `[ApiController]` returns the `ValidationProblemDetails` response automatically.
 - An empty `userId=` parameter is treated as omitted (no filtering).
 
 ### Backward Compatibility

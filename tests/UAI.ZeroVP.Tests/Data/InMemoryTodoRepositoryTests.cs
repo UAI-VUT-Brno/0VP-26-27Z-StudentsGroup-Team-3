@@ -1,6 +1,6 @@
 ﻿using UAI.ZeroVP.Data.Entities;
 using UAI.ZeroVP.Data.InMemory;
-using UAI.ZeroVP.DTO;
+using UAI.ZeroVP.DTO.Enums;
 
 namespace UAI.ZeroVP.Tests.Data;
 
@@ -346,7 +346,7 @@ public class InMemoryTodoRepositoryTests
 
         // Act & Assert
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => repository.AddRangeAsync([newItem, duplicate]));
+            async () => await repository.AddRangeAsync([newItem, duplicate]));
 
         Assert.Equal(1, await repository.CountAsync());
         Assert.Null(await repository.GetByIdAsync(newItem.Id));
@@ -388,7 +388,7 @@ public class InMemoryTodoRepositoryTests
 
         // Act & Assert
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => repository.AddRangeAsync(items));
+            async () => await repository.AddRangeAsync(items));
 
         Assert.Equal(0, await repository.CountAsync());
         Assert.Null(await repository.GetByIdAsync(duplicateId));

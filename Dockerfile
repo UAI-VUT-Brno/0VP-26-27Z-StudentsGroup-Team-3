@@ -32,7 +32,11 @@ WORKDIR /app
 # Directory for the shared JSON storage (mounted as a Docker volume).
 # Created as root and handed over to the non-root "app" user so that
 # a fresh named volume inherits the correct ownership.
-RUN mkdir -p /data && chown app:app /data
+# curl is installed only for the HEALTHCHECK below.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /data && chown app:app /data
 
 ENV ASPNETCORE_ENVIRONMENT=Production \
     ASPNETCORE_HTTP_PORTS=8080 \
@@ -43,5 +47,9 @@ COPY --from=build /app/publish .
 USER app
 EXPOSE 8080
 VOLUME ["/data"]
+
+# Docker marks the container unhealthy when /health stops answering.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD curl --fail --silent http://localhost:8080/health || exit 1
 
 ENTRYPOINT ["dotnet", "UAI.ZeroVP.API.dll"]

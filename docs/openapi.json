@@ -17,7 +17,7 @@
           "Info"
         ],
         "summary": "Returns information about the running API instance.",
-        "description": "Provides diagnostic information including the unique instance\r\nidentifier, machine name, environment, assembly version,\r\ncurrent UTC time, process uptime, and stored todo count.\r\nThe instance identifier can be used to distinguish API replicas.",
+        "description": "Provides diagnostic information including the unique instance\r\nidentifier, machine name, environment, API version,\r\ncurrent UTC time, application uptime, and stored todo count.\r\nThe instance identifier can be used to distinguish API replicas.",
         "responses": {
           "200": {
             "description": "Instance description including the count of stored todos.",
@@ -571,7 +571,7 @@
           },
           "version": {
             "type": "string",
-            "description": "Assembly version of the API."
+            "description": "API version from the configuration key `Api:Version` (default `v1`)."
           },
           "utcNow": {
             "type": "string",
@@ -581,7 +581,7 @@
           "uptime": {
             "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
             "type": "string",
-            "description": "Process uptime. Resets when the API process restarts."
+            "description": "Time since the application started. Resets when the application restarts."
           },
           "todoCount": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",

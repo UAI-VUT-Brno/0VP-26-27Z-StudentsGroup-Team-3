@@ -9,7 +9,7 @@ Ukázkové REST API pro správu úkolů (ToDo), vytvořené v .NET 10 jako výuk
 ```text
 UAI.ZeroVP.sln                  Soubor řešení
 src/
-├── UAI.ZeroVP.DTO/             API kontrakty a validace
+├── UAI.ZeroVP.DTO/             API kontrakty: Requests/, Responses/, Enums/, Validation/
 ├── UAI.ZeroVP.Data/            Entity a implementace repository
 └── UAI.ZeroVP.API/             ASP.NET Core API, controllery, mapování a MCP
 tests/                          xUnit testy
@@ -86,7 +86,7 @@ $env:TodoStorage__SeedSampleData = "false"
 
 Všechny procesy API, které sdílejí úložiště, musí používat **stejnou absolutní cestu k souboru**. Relativní cesta závisí na pracovním adresáři procesu a pro multi-instance provoz není vhodná.
 
-JSON repozitář používá meziprocesový zamykací soubor, před operacemi načítá aktuální obsah a změny zapisuje přes dočasný soubor s následným nahrazením. Poškozený JSON zjištěný při startu zazálohuje; poškození během běžného provozu nepřepíše potichu novými daty.
+JSON repozitář používá meziprocesový zamykací soubor, před operacemi načítá aktuální obsah a změny zapisuje přes dočasný soubor s následným nahrazením. Úložiště se načte a zvaliduje jednou při startu aplikace hostovanou službou `JsonStorageStartupCheck`: nezapisovatelný datový adresář nebo neplatný `todos.json` aplikaci zastaví s kritickou zprávou v logu, místo aby selhal až první požadavek. Neplatný soubor se nikdy automaticky nepřepíše, nenahradí ani nezálohuje.
 
 Pro zachování dat po nahrazení Docker kontejneru je potřeba správně nastavený svazek (volume) nebo bind mount. Více kontejnerů musí mít vhodný přístup ke stejnému úložišti a souborovému zamykání.
 
@@ -105,7 +105,7 @@ Prostředí `LoadTest` používá `InMemoryTodoRepository` pro výkonnostní HTT
 | `PUT` | `/api/todos/{id}` | Úplná aktualizace včetně očekávané verze |
 | `POST` | `/api/todos/{id}/complete` | Označení úkolu za dokončený |
 | `DELETE` | `/api/todos/{id}` | Smazání úkolu (`204 No Content`) |
-| `GET` | `/api/info` | Informace o instanci včetně unikátního `instanceId` |
+| `GET` | `/api/info` | Informace o instanci: unikátní `instanceId`, verze API (`Api:Version`, výchozí `v1`) a doba běhu od startu aplikace |
 | `GET` | `/health` | Kontrola zdraví API |
 | `GET` | `/swagger` | Interaktivní Swagger UI, pokud je povoleno |
 | `GET` | `/openapi/v1.json` | Strojově čitelný popis OpenAPI, pokud je povoleno |

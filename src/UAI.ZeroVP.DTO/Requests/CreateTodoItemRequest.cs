@@ -1,6 +1,8 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using UAI.ZeroVP.DTO.Enums;
+using UAI.ZeroVP.DTO.Validation;
 
-namespace UAI.ZeroVP.DTO;
+namespace UAI.ZeroVP.DTO.Requests;
 
 /// <summary>
 /// Request for creating a new independent todo item.

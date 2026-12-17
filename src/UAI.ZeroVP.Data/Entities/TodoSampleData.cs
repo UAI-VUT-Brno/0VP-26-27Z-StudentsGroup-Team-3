@@ -1,4 +1,4 @@
-﻿using UAI.ZeroVP.DTO;
+﻿using UAI.ZeroVP.DTO.Enums;
 
 namespace UAI.ZeroVP.Data.Entities;
 

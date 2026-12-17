@@ -1,4 +1,6 @@
-﻿namespace UAI.ZeroVP.DTO;
+﻿using UAI.ZeroVP.DTO.Enums;
+
+namespace UAI.ZeroVP.DTO.Responses;
 
 /// <summary>
 /// Todo item as returned by the API to the client.

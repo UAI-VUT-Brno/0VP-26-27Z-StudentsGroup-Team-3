@@ -3,7 +3,7 @@ using System.Text.Json;
 using UAI.ZeroVP.Data.Abstractions;
 using UAI.ZeroVP.Data.Entities;
 using UAI.ZeroVP.Data.Json;
-using UAI.ZeroVP.DTO;
+using UAI.ZeroVP.DTO.Enums;
 using Xunit;
 
 namespace UAI.ZeroVP.Tests.Integration;

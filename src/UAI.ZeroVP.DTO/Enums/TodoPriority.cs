@@ -1,4 +1,4 @@
-﻿namespace UAI.ZeroVP.DTO;
+﻿namespace UAI.ZeroVP.DTO.Enums;
 
 /// <summary>
 /// Todo item priority. Shared enum used by both the API contract and the data layer.
